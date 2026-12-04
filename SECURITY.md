@@ -10,7 +10,7 @@ Seule la dernière version publiée reçoit les correctifs de sécurité. Tant q
 
 ## Signaler une faille
 
-Signalez une faille en privé, par le signalement privé de vulnérabilités de GitHub : le bouton « Report a vulnerability » de l'onglet « Security » du dépôt, ou directement cette adresse :
+Signalez une faille en privé, par le signalement privé de vulnérabilités de GitHub : le bouton « Report a vulnerability » de l'onglet de sécurité du dépôt, ou directement cette adresse :
 
 <https://github.com/torsade-project/torsade/security/advisories/new>
 
@@ -43,7 +43,7 @@ Only the latest published release receives security fixes. While the version num
 
 ## Reporting a vulnerability
 
-Report a vulnerability privately, through the private vulnerability reporting of GitHub: the "Report a vulnerability" button of the "Security" tab of the repository, or directly this address:
+Report a vulnerability privately, through the private vulnerability reporting of GitHub: the "Report a vulnerability" button of the security tab of the repository, or directly this address:
 
 <https://github.com/torsade-project/torsade/security/advisories/new>
 
