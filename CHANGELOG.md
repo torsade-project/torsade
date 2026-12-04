@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-04
+
+Upgrading from 0.20.0 runs no migration and asks nothing of the administrator: the application does not change.
+
+### Added
+
+- The archive of a release ships `THIRD-PARTY-LICENSES.txt` at its root: the name, the version, the licence identifier and the full licence text of every third-party package the compiled interface embeds, in its scripts, in the worker of the diagrams and in its stylesheet, and of its typefaces. Each build of the front end writes it at the root of the repository; it is never placed under `public/`, which would tell visitors who are not signed in the version of each package. The check of the archive requires it at the root and refuses it under `public/`.
+- `README.md` presents the project: logo, links, badges of the version, the CI, the licence and Debian 13, screenshots of the home page and of the physical diagram that follow the theme of GitHub, why Torsade, its functions, the installation, its state, the documentation, the contribution and the licence, and a summary in English at the end.
+- `CONTRIBUTING.md` tells how to report a problem or suggest an idea, that a vulnerability is never reported in public, what Torsade does not do, how to propose a change, and that a contribution is received under `GPL-3.0-or-later`, without any assignment of rights; it ends with a paragraph in English. The table of contents of the documentation links to it.
+- Two issue forms, "Signaler un problème" and "Proposer une idée", replace the blank issue, next to links to the security policy and to the documentation; a template of pull requests recalls that a security fix is never proposed in a public pull request, and lists the checks of a contribution.
+
+### Changed
+
+- The example shown in the email fields is `nom@example.com`, in a domain reserved for examples, instead of an address in a domain anyone may register.
+- For contributors: `vue-tsc` stays within the 3.3 series (`~3.3.13`), and `pnpm-workspace.yaml`, inherited from the starter kit, is removed: npm is the only package manager.
+
 ## [0.20.0] - 2026-10-22
 
 Upgrading from 0.19.0 runs no migration and asks nothing of the administrator: the application does not change. This is the first public version of Torsade.
