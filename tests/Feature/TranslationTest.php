@@ -195,6 +195,13 @@ class TranslationTest extends TestCase
         }
     }
 
+    public function test_the_example_of_the_email_fields_is_in_a_domain_reserved_for_examples(): void
+    {
+        // example.com is reserved for documentation (RFC 2606): the example
+        // shown in the fields never names a real domain.
+        $this->assertSame('nom@example.com', $this->catalogue()['email@example.com'] ?? null);
+    }
+
     public function test_components_contain_no_hard_coded_interface_text(): void
     {
         $files = Finder::create()->files()->in(resource_path('js'))->name('*.vue');
