@@ -232,7 +232,7 @@ Deux contrôles, sans dépendance, tournent dans la CI et par une commande :
 npm run docs:check
 ```
 
-- liens : dans `README.md`, `CHANGELOG.md` et `documentation/`, chaque lien relatif mène à un fichier suivi par Git, et chaque ancre à un titre de ce fichier ; un lien externe n'est jamais appelé ; chaque page de `documentation/` est liée depuis le sommaire ;
+- liens : dans `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, le modèle de pull request (`.github/pull_request_template.md`) et `documentation/`, chaque lien relatif mène à un fichier suivi par Git, et chaque ancre à un titre de ce fichier, qu'il soit écrit en Markdown ou dans un attribut HTML `href`, `src` ou `srcset` (chaque adresse de ce dernier) ; un lien externe n'est jamais appelé ; chaque page de `documentation/` est liée depuis le sommaire ;
 - libellés : dans `documentation/guide/`, chaque texte en gras est une valeur de `lang/fr.json`, éventuellement avec ses paramètres (`:count`, `:name`…) remplacés par un texte quelconque, ou l'une de ses formes plurielles ; le gras par tirets bas est refusé.
 
 Chaque erreur donne le fichier et la ligne. Les contrôles s'essaient eux-mêmes sur les dossiers d'exemples de `scripts/docs/fixtures/` :

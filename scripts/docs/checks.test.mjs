@@ -26,11 +26,11 @@ function run(script, example) {
     return { status: result.status, output: result.stdout + result.stderr };
 }
 
-await test('the links of the good example pass, external ones not called', () => {
+await test('the links of the good example pass, HTML ones too, external ones not called', () => {
     const { status, output } = run('check-links.mjs', 'good');
 
     assert.equal(status, 0, output);
-    assert.match(output, /Documentation links: 12 relative links in 5 files/);
+    assert.match(output, /Documentation links: 20 relative links in 8 files/);
 });
 
 await test('the labels of the good example pass, in tables, links and plurals', () => {
@@ -48,6 +48,21 @@ await test('a dead link fails, with its file and its line', () => {
         output,
         /documentation\/guide\/page\.md:5: link to "absente\.md": no file tracked by Git at documentation\/guide\/absente\.md\./,
     );
+});
+
+await test('a dead HTML link fails, in a srcset and in the template of pull requests', () => {
+    const { status, output } = run('check-links.mjs', 'dead-html-link');
+
+    assert.equal(status, 1, output);
+    assert.match(
+        output,
+        /README\.md:6: link to "images\/absente-2x\.svg": no file tracked by Git at images\/absente-2x\.svg\./,
+    );
+    assert.match(
+        output,
+        /\.github\/pull_request_template\.md:5: link to "\.\.\/README\.md#absente": no heading with the anchor "#absente" in README\.md\./,
+    );
+    assert.match(output, /Documentation links: 2 errors\./);
 });
 
 await test('an anchor without its heading fails', () => {
