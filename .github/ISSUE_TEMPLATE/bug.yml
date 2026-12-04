@@ -1,0 +1,74 @@
+# torsade/.github/ISSUE_TEMPLATE/bug.yml
+name: Signaler un problème
+description: "Un comportement de Torsade qui n'est pas celui attendu."
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci de prendre le temps de signaler ce problème.
+
+        Une faille de sécurité ne se signale jamais ici : suivez la [politique de sécurité](https://github.com/torsade-project/torsade/security/policy), qui dit comment la signaler en privé.
+  - type: input
+    id: version
+    attributes:
+      label: Version de Torsade
+      description: "Elle s'affiche en bas du menu une fois connecté. Seule la dernière version publiée est suivie."
+      placeholder: "0.21.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: installation
+    attributes:
+      label: "Mode d'installation"
+      options:
+        - "Script d'installation sur Debian 13"
+        - Poste de développement
+        - Autre
+  - type: input
+    id: browser
+    attributes:
+      label: Navigateur
+      description: Son nom et sa version.
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Ce qui ne va pas.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes pour reproduire
+      description: Avec les données de la démonstration si possible.
+      placeholder: |
+        1. Ouvrir …
+        2. Cliquer sur …
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Résultat attendu
+  - type: textarea
+    id: actual
+    attributes:
+      label: Résultat obtenu
+  - type: textarea
+    id: logs
+    attributes:
+      label: Extrait de journal
+      description: "Les lignes utiles du journal de l'application (`/var/log/torsade/`) ou du serveur web, relues avant d'être collées."
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Avant d'envoyer
+      options:
+        - label: "Ce n'est pas une faille de sécurité ; sinon, je suis la politique de sécurité (`SECURITY.md`)."
+          required: true
+        - label: "Ce ticket, ses captures d'écran et ses pièces jointes ne contiennent aucune donnée réelle ni aucun secret : noms, adresses IP, nom d'hôte de l'application, adresses mail des comptes, contenu de `.env`, clés et jetons."
+          required: true

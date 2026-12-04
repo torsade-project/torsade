@@ -1,0 +1,32 @@
+# torsade/.github/ISSUE_TEMPLATE/idea.yml
+name: Proposer une idée
+description: Une fonction nouvelle ou une amélioration de Torsade.
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problème rencontré
+      description: "Ce que vous cherchez à faire, et ce qui vous en empêche aujourd'hui."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposition
+      description: Ce que Torsade pourrait faire pour cela.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: "Les autres solutions envisagées, ou la façon dont vous faites aujourd'hui."
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Périmètre
+      options:
+        - label: "J'ai lu ce que Torsade ne fait pas, dans [CONTRIBUTING.md](https://github.com/torsade-project/torsade/blob/main/CONTRIBUTING.md#ce-que-torsade-ne-fait-pas)."
+          required: true

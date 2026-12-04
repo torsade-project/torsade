@@ -1,0 +1,11 @@
+# torsade/.github/ISSUE_TEMPLATE/config.yml
+# Every issue starts from one of the templates; a vulnerability goes to the
+# security policy, never to a public issue.
+blank_issues_enabled: false
+contact_links:
+  - name: Signaler une faille de sécurité / Report a security vulnerability
+    url: https://github.com/torsade-project/torsade/security/policy
+    about: "En privé, jamais dans un ticket public. / Privately, never in a public issue."
+  - name: Documentation
+    url: https://github.com/torsade-project/torsade/blob/main/documentation/README.md
+    about: "Sommaire de la documentation : guide des utilisateurs, administration, développement."
