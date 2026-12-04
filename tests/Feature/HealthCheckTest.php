@@ -75,8 +75,10 @@ class HealthCheckTest extends TestCase
         $this->assertSame('noindex, nofollow', $response->headers->get('X-Robots-Tag'));
         $this->assertFalse($response->headers->has('X-Powered-By'));
 
-        // Nothing about what runs, in the body or in the headers.
-        $everything = $response->getContent()."\n".$response->headers;
+        // Nothing about what runs, in the body or in the headers. The nonce
+        // of the content security policy is drawn at random for each
+        // response and may spell any short word: it is left out.
+        $everything = (string) preg_replace("/'nonce-[^']*'/", "'nonce-'", $response->getContent()."\n".$response->headers);
 
         foreach (['<', 'laravel', 'symfony', 'php', 'mariadb', 'mysql', 'SQLSTATE', (string) config('app.version')] as $leak) {
             $this->assertFalse(stripos($everything, $leak), "The answer contains \"{$leak}\".");

@@ -96,7 +96,11 @@ class ErrorPagesTest extends TestCase
     public function test_an_error_page_reveals_nothing_about_what_runs(int $status): void
     {
         $response = $this->get("/fail/{$status}");
-        $html = (string) $response->getContent();
+
+        // The nonce of the page is drawn at random for each response and may
+        // spell any short word, "php" about once in 1500 pages: it is left
+        // out of the search.
+        $html = (string) preg_replace('/nonce="[^"]*"/', 'nonce=""', (string) $response->getContent());
 
         $this->assertStringNotContainsString((string) config('app.version'), strip_tags($html));
         $this->assertFalse(stripos($html, 'laravel'));
