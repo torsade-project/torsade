@@ -10,6 +10,7 @@
 /storage/*.key
 /storage/pail
 /test-results
+/THIRD-PARTY-LICENSES.txt
 /resources/js/actions
 /resources/js/routes
 /resources/js/wayfinder

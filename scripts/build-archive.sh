@@ -65,7 +65,9 @@ git -C "$root" archive --format=tar "$commit" | tar -x -C "$export_dir"
 )
 
 # The list of what the archive holds. Everything else stays out: tests,
-# sources of the front end, tools and settings of development.
+# sources of the front end, tools and settings of development. The build
+# of the front end writes THIRD-PARTY-LICENSES.txt at the root, the
+# licences of the packages it embeds.
 paths=(
     app
     bootstrap/app.php
@@ -85,6 +87,7 @@ paths=(
     CHANGELOG.md
     LICENSE
     SECURITY.md
+    THIRD-PARTY-LICENSES.txt
 )
 
 # The scripts of the installation and the documentation of the

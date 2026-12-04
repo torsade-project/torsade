@@ -198,7 +198,7 @@ Les schémas sont mis en page par ELK, du paquet `elkjs`, publié sous licence �
 
 ## Archive d'une version
 
-L'archive `torsade-X.Y.Z.tar.gz` est ce qu'un serveur reçoit : le code, les dépendances PHP de production, l'interface compilée, les scripts d'installation de `deploy/`, la documentation, `README.md`, `CHANGELOG.md`, la licence (`LICENSE`) et la politique de sécurité (`SECURITY.md`). Elle ne contient ni les tests, ni les sources du front, ni les outils de développement.
+L'archive `torsade-X.Y.Z.tar.gz` est ce qu'un serveur reçoit : le code, les dépendances PHP de production, l'interface compilée, les scripts d'installation de `deploy/`, la documentation, `README.md`, `CHANGELOG.md`, la licence (`LICENSE`), les licences des paquets que l'interface embarque (`THIRD-PARTY-LICENSES.txt`) et la politique de sécurité (`SECURITY.md`). Elle ne contient ni les tests, ni les sources du front, ni les outils de développement.
 
 ```bash
 scripts/build-archive.sh ../release
@@ -206,7 +206,11 @@ scripts/check-archive.sh ../release/torsade-X.Y.Z.tar.gz
 ```
 
 - `build-archive.sh` part du commit en cours, jamais de l'arbre de travail, et refuse de tourner si celui-ci contient des modifications non commitées. Il demande Git, PHP, Composer, Node, npm, GNU tar, gzip et `sha256sum`, et écrit l'archive et son fichier `SHA256SUMS` dans le dossier donné.
-- `check-archive.sh` compare l'archive à la liste de ce qu'elle peut contenir : rien d'autre, chaque fichier à root et écrit par lui seul, les scripts d'installation exécutables et sans retour chariot, les fichiers nécessaires à l'installation présents, ainsi que la licence et la politique de sécurité.
+- `check-archive.sh` compare l'archive à la liste de ce qu'elle peut contenir : rien d'autre, chaque fichier à root et écrit par lui seul, les scripts d'installation exécutables et sans retour chariot, les fichiers nécessaires à l'installation présents, ainsi que la licence, les licences des paquets embarqués et la politique de sécurité ; `THIRD-PARTY-LICENSES.txt` à la racine, jamais sous `public/`.
+
+`THIRD-PARTY-LICENSES.txt` donne la licence de chaque paquet que l'interface compilée embarque : la minification retire des scripts les mentions de licence que les paquets portent dans leurs sources, alors que la plupart de ces licences demandent qu'elles accompagnent chaque copie. Un bloc par paquet et par version, triés par nom puis par version : le nom, la version et l'identifiant de licence lus dans le `package.json` du paquet, puis le texte complet de ses fichiers de licence (ceux dont le nom commence par `LICENSE`, `LICENCE` ou `COPYING`), ou la mention qu'il n'en livre pas. Y figurent les paquets dont le code est dans les scripts du build, worker des schémas compris, ceux que la feuille de style importe ou dont le build copie les fichiers (les polices), et le cœur de `vite-plus`, d'où vient le code que le bundler ajoute de lui-même.
+
+`npm run build` l'écrit à la racine du dépôt, où Git l'ignore, une fois les fichiers du build produits ; deux builds des mêmes sources donnent le même fichier. Un paquet dont le `package.json` ne déclare aucune licence fait échouer le build. Le fichier n'est jamais placé sous `public/`, que le serveur web sert : il donne le nom et la version de chaque paquet, qu'aucun visiteur non connecté ne doit pouvoir lire.
 
 Sous Windows, les deux scripts se lancent dans Git Bash, où `composer` doit être une commande que Bash trouve : un `composer.bat` ne suffit pas.
 
