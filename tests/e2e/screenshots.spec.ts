@@ -334,7 +334,23 @@ for (const theme of THEMES) {
             await expect(
                 page.getByRole('region', { name: 'Synthèse' }),
             ).toBeVisible();
+
+            // The version at the foot of the menu would date the picture at
+            // each release: it is hidden for the picture only, with the role
+            // that shares its line. The style option of the screenshot would
+            // add a style element without the nonce, which the content
+            // security policy refuses: the element is hidden through its own
+            // style instead, then shown again.
+            const version = page.locator('[data-test="app-version"]');
+
+            await expect(version).toBeVisible();
+            await version.evaluate((element) => {
+                (element as HTMLElement).style.visibility = 'hidden';
+            });
             await capture(page, theme, 'readme-home', { fullPage: false });
+            await version.evaluate((element) => {
+                (element as HTMLElement).style.visibility = '';
+            });
 
             // Fitted, the names of the devices could not be read on the
             // picture shown 860 pixels wide: the frame is made as tall as it

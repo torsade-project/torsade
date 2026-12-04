@@ -255,7 +255,7 @@ npm run build
 npx playwright test tests/e2e/screenshots.spec.ts -g "pictures of the README"
 ```
 
-La commande dépose `readme-home.png` et `readme-physical-diagram.png` dans `test-results/screenshots/dark/` et `test-results/screenshots/light/`, qui se copient dans `documentation/images/` sous les noms ci-dessus. L'accueil est pris en haut de page, dans une fenêtre de 1280 × 800 ; le schéma physique, dans son cadre, agrandi une fois et déplacé pour que le bâtiment principal le remplisse, afin que les noms des équipements se lisent sur le README. Les captures se refont quand l'accueil ou le schéma physique change visiblement.
+La commande dépose `readme-home.png` et `readme-physical-diagram.png` dans `test-results/screenshots/dark/` et `test-results/screenshots/light/`, qui se copient dans `documentation/images/` sous les noms ci-dessus. L'accueil est pris en haut de page, dans une fenêtre de 1280 × 800, sans le numéro de version : celui-ci, en bas du menu, daterait l'image à chaque version, et sa ligne, qu'il partage avec le rôle, est masquée pour la capture seulement. Le schéma physique est pris dans son cadre, agrandi une fois et déplacé pour que le bâtiment principal le remplisse, afin que les noms des équipements se lisent sur le README. Les captures se refont quand l'accueil ou le schéma physique change visiblement.
 
 ## Contribuer
 
