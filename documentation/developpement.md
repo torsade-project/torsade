@@ -249,6 +249,7 @@ Un lien ne compte qu'une fois le fichier visé suivi par Git : après avoir cré
 - Code, noms de tables et de colonnes, commentaires, messages de commit et `CHANGELOG.md` sont en anglais ; l'interface et la documentation, en français. Chaque texte de l'interface passe par les traductions (`lang/fr.json`).
 - Une branche par sujet, nommée `feat/`, `fix/` ou `chore/` suivi d'un nom court en anglais.
 - Commits au format Conventional Commits : `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `ci:`. Un sujet par commit.
+- Le titre d'une pull request suit le même format, en anglais : `fix: keep the filter of a list after saving`, par exemple.
 - Fins de ligne LF dans tout le dépôt, imposées par `.gitattributes`, sauf pour les fichiers `.bat` et `.cmd` ; la CI refuse un fichier texte enregistré autrement. Les scripts shell s'exécutent sur Debian, où un retour chariot les casserait.
 - Avant chaque commit : `npm run build`, `vendor/bin/pint --test`, `vendor/bin/phpstan analyse`, `npm run check`, `npm run types:check`, les tests de la partie modifiée, `npm run docs:check` quand la documentation change, `shellcheck` quand un script shell change. Avant de pousser : la suite PHP complète et `npm run test:e2e`.
 - Les tests tournent sur MariaDB, base `torsade_test`, jamais sur SQLite. Chaque comportement a son test de fonctionnalité, y compris les refus : un utilisateur sans droit reçoit une erreur 403.
