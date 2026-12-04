@@ -243,6 +243,20 @@ node --test scripts/docs/checks.test.mjs
 
 Un lien ne compte qu'une fois le fichier visé suivi par Git : après avoir créé une page, ajoutez-la à l'index (`git add`) avant de lancer les contrôles.
 
+## Images du README
+
+Les images de `README.md` sont dans `documentation/images/`, chacune en deux versions, pour le thème sombre et le thème clair de GitHub (`-dark` et `-light`) :
+
+- les logos, `logo-dark.png` et `logo-light.png`, dessinés pour le projet à partir du symbole de `public/favicon.svg`, avec le mot « Torsade » en Barlow 600 ;
+- les captures de l'accueil, `home-dark.png` et `home-light.png`, et du schéma physique du site Siège, `physical-diagram-dark.png` et `physical-diagram-light.png`, prises dans les données de démonstration par le test des captures.
+
+```bash
+npm run build
+npx playwright test tests/e2e/screenshots.spec.ts -g "pictures of the README"
+```
+
+La commande dépose `readme-home.png` et `readme-physical-diagram.png` dans `test-results/screenshots/dark/` et `test-results/screenshots/light/`, qui se copient dans `documentation/images/` sous les noms ci-dessus. L'accueil est pris en haut de page, dans une fenêtre de 1280 × 800 ; le schéma physique, dans son cadre, agrandi une fois et déplacé pour que le bâtiment principal le remplisse, afin que les noms des équipements se lisent sur le README. Les captures se refont quand l'accueil ou le schéma physique change visiblement.
+
 ## Contribuer
 
 - Une contribution est reçue sous la licence de Torsade, la licence publique générale GNU, version 3 ou toute version ultérieure, sans cession de droits : aucun accord de contributeur n'est demandé. Voir la [licence](../README.md#licence).
