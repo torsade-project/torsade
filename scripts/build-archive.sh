@@ -87,6 +87,7 @@ paths=(
     CHANGELOG.md
     LICENSE
     SECURITY.md
+    CONTRIBUTING.md
     THIRD-PARTY-LICENSES.txt
 )
 

@@ -9,9 +9,9 @@
 # that others than its owner may write, on a script of the installation
 # that cannot run or holds a carriage return, and when a file the
 # installation needs, the licence, the licences of the third-party packages
-# of the front end or the security policy is missing. The list of those
-# packages names their versions: it must never be under public/, which the
-# web server serves.
+# of the front end, the security policy or the guide of contribution is
+# missing. The list of those packages names their versions: it must never
+# be under public/, which the web server serves.
 # Checks the SHA256SUMS next to the archive when there is one, and prints
 # the size of the archive.
 set -euo pipefail
@@ -49,7 +49,7 @@ tar -tvzf "$archive" --numeric-owner > "$work/details"
 # files of the application, and the empty skeleton of the places it writes
 # to, directories only.
 trees='^(app|config|database/migrations|lang|public|resources/views|routes|vendor|deploy|documentation)/'
-files='^(artisan|bootstrap/app\.php|bootstrap/providers\.php|composer\.json|composer\.lock|VERSION|README\.md|CHANGELOG\.md|LICENSE|SECURITY\.md|THIRD-PARTY-LICENSES\.txt)$'
+files='^(artisan|bootstrap/app\.php|bootstrap/providers\.php|composer\.json|composer\.lock|VERSION|README\.md|CHANGELOG\.md|LICENSE|SECURITY\.md|CONTRIBUTING\.md|THIRD-PARTY-LICENSES\.txt)$'
 dirs='^(bootstrap|bootstrap/cache|database|resources|storage|storage/app|storage/app/private|storage/app/public|storage/framework|storage/framework/cache|storage/framework/cache/data|storage/framework/sessions|storage/framework/views|storage/logs)/$'
 
 # Never, even inside a tree of the list.
@@ -90,14 +90,15 @@ if [ -s "$work/writable" ]; then
 fi
 
 # What the installation cannot do without, and what must travel with every
-# copy: the licence, the licences of what the front end embeds, and how to
-# report a vulnerability.
+# copy: the licence, the licences of what the front end embeds, how to
+# report a vulnerability, and how to contribute, which the README links to.
 required=(
     artisan
     composer.json
     VERSION
     LICENSE
     SECURITY.md
+    CONTRIBUTING.md
     THIRD-PARTY-LICENSES.txt
     vendor/autoload.php
     public/index.php
