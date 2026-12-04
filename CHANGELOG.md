@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.21.0] - 2026-12-04
 
-Upgrading from 0.20.0 runs no migration and asks nothing of the administrator: the application does not change.
+Upgrading from 0.20.0 runs no migration and asks nothing of the administrator. The PHP dependencies are updated for security advisories.
 
 ### Added
 
@@ -24,6 +24,20 @@ Upgrading from 0.20.0 runs no migration and asks nothing of the administrator: t
 
 - The example shown in the email fields is `nom@example.com`, in a domain reserved for examples, instead of an address in a domain anyone may register.
 - For contributors: `vue-tsc` stays within the 3.3 series (`~3.3.13`), and `pnpm-workspace.yaml`, inherited from the starter kit, is removed: npm is the only package manager.
+
+### Security
+
+- The PHP dependencies affected by the 43 security advisories published since 0.20.0 are updated, each within its major version:
+    - `laravel/framework` 13.35.0 → 13.45.0;
+    - `symfony/http-foundation` 8.1.9 → 8.2.0;
+    - `symfony/http-kernel` 8.0.15 → 8.1.13;
+    - `symfony/mailer` 8.0.15 → 8.1.12;
+    - `symfony/mime` 8.0.15 → 8.2.0;
+    - `symfony/routing` 8.0.15 → 8.1.12;
+    - `symfony/serializer` 8.0.15 → 8.1.13;
+    - `symfony/yaml` 8.1.9 → 8.1.13, a dependency of the development tools only, not in the archive;
+    - `web-auth/webauthn-lib` 5.3.9 → 5.3.18, a dependency of the passkeys, which stay turned off.
+- With them, as these versions require: `symfony/property-access` 8.0.8 → 8.2.0, `symfony/var-dumper` 8.0.15 → 8.1.12, and the new `symfony/polyfill-deepclone` 1.43.2.
 
 ## [0.20.0] - 2026-10-22
 

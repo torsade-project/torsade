@@ -31,7 +31,8 @@ class ResetTwoFactorCommand extends Command
 
     public function handle(UserAccounts $accounts, AuditLogger $audit): int
     {
-        $email = strtolower(trim((string) $this->argument('email')));
+        $argument = $this->argument('email');
+        $email = is_string($argument) ? strtolower(trim($argument)) : '';
 
         $user = User::query()->where('email', $email)->first();
 
