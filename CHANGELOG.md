@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.21.0] - 2026-12-04
+## [0.21.0] - 2026-12-07
 
 Upgrading from 0.20.0 runs no migration and asks nothing of the administrator. The PHP dependencies are updated for security advisories.
 
@@ -39,7 +39,7 @@ Upgrading from 0.20.0 runs no migration and asks nothing of the administrator. T
     - `symfony/yaml` 8.1.9 → 8.1.13, a dependency of the development tools only, not in the archive;
     - `web-auth/webauthn-lib` 5.3.9 → 5.3.18, `spomky-labs/cbor-php` 3.4.2 → 3.5.0 and `spomky-labs/pki-framework` 1.6.3 → 1.6.4, dependencies of the passkeys, which stay turned off.
 - With them, as these versions require: `symfony/property-access` 8.0.8 → 8.2.0, `symfony/var-dumper` 8.0.15 → 8.1.12, and the new `symfony/polyfill-deepclone` 1.43.2.
-- The tools of development move to vite-plus 1.5.1 (GHSA-p79r-mf8q-r78h, GHSA-5qr3-w62x-jmwx), with its core as `vite`, and to ws 8.23.1 (GHSA-37g9-w4hg-h9qr). None of these packages is in the archive of a release: of the core, the compiled interface only holds the small runtime that the bundler adds to its scripts.
+- The tools of development move to vite-plus 1.5.1 (GHSA-p79r-mf8q-r78h, GHSA-5qr3-w62x-jmwx), with its core as `vite`, and to ws 8.23.1 (GHSA-37g9-w4hg-h9qr). None of these packages is in the archive of a release: of the core, the compiled interface only holds the small helpers that the bundler adds to its scripts, its runtime and the preloading of chunks.
 
 ## [0.20.0] - 2026-10-22
 
