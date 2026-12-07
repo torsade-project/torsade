@@ -81,14 +81,16 @@ jobs:
       # typefaces and the engine that lays the diagrams out: the build
       # copies their texts next to them. It also lists every package it
       # embeds with its licence, at the root of the repository, scripts and
-      # stylesheet alike.
+      # stylesheet alike. The code of Vue is in the packages @vue/*: the
+      # entry of the package vue only passes them on, and the bundler drops
+      # it.
       - name: Check that the licences of the embedded packages are in the build
         run: |
           test -s public/build/assets/barlow-LICENSE.txt
           test -s public/build/assets/ibm-plex-mono-LICENSE.txt
           test -s public/build/assets/elkjs-LICENSE.txt
           test -s THIRD-PARTY-LICENSES.txt
-          grep -qxF 'Package: vue' THIRD-PARTY-LICENSES.txt
+          grep -qxF 'Package: @vue/runtime-core' THIRD-PARTY-LICENSES.txt
           grep -qxF 'Package: tailwindcss' THIRD-PARTY-LICENSES.txt
 
       - name: Check PHP code style (Pint)
