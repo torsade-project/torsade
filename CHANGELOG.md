@@ -39,7 +39,7 @@ Upgrading from 0.20.0 runs no migration and asks nothing of the administrator. T
     - `symfony/yaml` 8.1.9 → 8.1.13, a dependency of the development tools only, not in the archive;
     - `web-auth/webauthn-lib` 5.3.9 → 5.3.18, a dependency of the passkeys, which stay turned off.
 - With them, as these versions require: `symfony/property-access` 8.0.8 → 8.2.0, `symfony/var-dumper` 8.0.15 → 8.1.12, and the new `symfony/polyfill-deepclone` 1.43.2.
-- The tools of development move to vite-plus 1.5.1 (GHSA-p79r-mf8q-r78h, GHSA-5qr3-w62x-jmwx), with its core as `vite`, and to ws 8.23.1 (GHSA-37g9-w4hg-h9qr). They are tools of development only: none of them is in the archive of a release.
+- The tools of development move to vite-plus 1.5.1 (GHSA-p79r-mf8q-r78h, GHSA-5qr3-w62x-jmwx), with its core as `vite`, and to ws 8.23.1 (GHSA-37g9-w4hg-h9qr). None of these packages is in the archive of a release: of the core, the compiled interface only holds the small runtime that the bundler adds to its scripts.
 
 ## [0.20.0] - 2026-10-22
 
