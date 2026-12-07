@@ -23,6 +23,7 @@ Upgrading from 0.20.0 runs no migration and asks nothing of the administrator. T
 ### Changed
 
 - The example shown in the email fields is `nom@example.com`, in a domain reserved for examples, instead of an address in a domain anyone may register.
+- The procedure that changes the configuration (`documentation/administration/exploitation.md`) sets the files of the cache back to mode 0640 after `artisan optimize`, as the installation and the update already do: Laravel 13.45 writes these files through `Filesystem::replace`, which gives them mode 0750 under the umask 0027 of the procedure.
 - For contributors: `vue-tsc` stays within the 3.3 series (`~3.3.13`), and `pnpm-workspace.yaml`, inherited from the starter kit, is removed: npm is the only package manager.
 
 ### Security
