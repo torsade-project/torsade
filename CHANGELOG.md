@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.21.0] - 2026-12-07
+## [0.21.0] - 2026-12-08
 
 Upgrading from 0.20.0 runs no migration and asks nothing of the administrator. The PHP dependencies are updated for security advisories.
 
