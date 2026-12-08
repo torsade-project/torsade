@@ -1,10 +1,12 @@
 // torsade/scripts/docs/check-links.mjs
 // Checks the links of the documentation, and its table of contents.
 //
-// - In README.md, CHANGELOG.md and documentation/, each relative link leads
-//   to a file tracked by Git, and each anchor to a heading of that file. An
-//   external link is never called: the application, and its documentation,
-//   work without access to the internet.
+// - In README.md, CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, the template
+//   of pull requests and documentation/, each relative link leads to a file
+//   tracked by Git, and each anchor to a heading of that file: the links of
+//   Markdown, and the href, src and srcset attributes of HTML. An external
+//   link is never called: the application, and its documentation, work
+//   without access to the internet.
 // - Each Markdown file of documentation/ is linked from
 //   documentation/README.md, so that no page is left out of reach.
 //
@@ -25,7 +27,13 @@ const TABLE_OF_CONTENTS = 'documentation/README.md';
 const root = rootFromArguments(process.argv.slice(2));
 const tracked = trackedFiles(root);
 const files = markdownFiles(tracked, {
-    files: ['README.md', 'CHANGELOG.md'],
+    files: [
+        'README.md',
+        'CHANGELOG.md',
+        'CONTRIBUTING.md',
+        'SECURITY.md',
+        '.github/pull_request_template.md',
+    ],
     folders: ['documentation'],
 });
 const anchorsByFile = new Map();
@@ -38,6 +46,45 @@ const INLINE_LINK =
     /!?\[(?:[^[\]]|\[[^\]]*\])*\]\(\s*(<[^>]*>|[^)\s]+)(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g;
 const REFERENCE = /^\s{0,3}\[[^\]]+\]:\s*(<[^>]*>|\S+)/;
 
+// The attributes of HTML that lead somewhere, quoted or not: href and src
+// hold one address, srcset a list of candidates separated by commas, each
+// an address followed by its width or its density.
+const HTML_ATTRIBUTE =
+    /(?<![\w-])(href|src|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>=`]+))/gi;
+
+function decodeEntities(value) {
+    return value
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;|&apos;/g, "'")
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&');
+}
+
+function htmlTargetsOf(line) {
+    const targets = [];
+
+    for (const match of line.matchAll(HTML_ATTRIBUTE)) {
+        const value = decodeEntities(match[2] ?? match[3] ?? match[4]).trim();
+
+        if (match[1].toLowerCase() !== 'srcset') {
+            targets.push(value);
+
+            continue;
+        }
+
+        for (const candidate of value.split(',')) {
+            const address = candidate.trim().split(/\s+/)[0];
+
+            if (address !== '') {
+                targets.push(address);
+            }
+        }
+    }
+
+    return targets;
+}
+
 function targetsOf(line) {
     const targets = [...line.matchAll(INLINE_LINK)].map((match) => match[1]);
     const reference = REFERENCE.exec(line);
@@ -46,7 +93,10 @@ function targetsOf(line) {
         targets.push(reference[1]);
     }
 
-    return targets.map((target) => target.replace(/^<|>$/g, ''));
+    return [
+        ...targets.map((target) => target.replace(/^<|>$/g, '')),
+        ...htmlTargetsOf(line),
+    ];
 }
 
 function isExternal(target) {

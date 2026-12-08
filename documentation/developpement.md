@@ -198,7 +198,7 @@ Les schémas sont mis en page par ELK, du paquet `elkjs`, publié sous licence �
 
 ## Archive d'une version
 
-L'archive `torsade-X.Y.Z.tar.gz` est ce qu'un serveur reçoit : le code, les dépendances PHP de production, l'interface compilée, les scripts d'installation de `deploy/`, la documentation, `README.md`, `CHANGELOG.md`, la licence (`LICENSE`) et la politique de sécurité (`SECURITY.md`). Elle ne contient ni les tests, ni les sources du front, ni les outils de développement.
+L'archive `torsade-X.Y.Z.tar.gz` est ce qu'un serveur reçoit : le code, les dépendances PHP de production, l'interface compilée, les scripts d'installation de `deploy/`, la documentation, `README.md`, `CHANGELOG.md`, la licence (`LICENSE`), les licences des paquets que l'interface embarque (`THIRD-PARTY-LICENSES.txt`), la politique de sécurité (`SECURITY.md`) et le guide de contribution (`CONTRIBUTING.md`), vers lequel renvoient `README.md` et le sommaire de la documentation. Elle ne contient ni les tests, ni les sources du front, ni les outils de développement.
 
 ```bash
 scripts/build-archive.sh ../release
@@ -206,7 +206,11 @@ scripts/check-archive.sh ../release/torsade-X.Y.Z.tar.gz
 ```
 
 - `build-archive.sh` part du commit en cours, jamais de l'arbre de travail, et refuse de tourner si celui-ci contient des modifications non commitées. Il demande Git, PHP, Composer, Node, npm, GNU tar, gzip et `sha256sum`, et écrit l'archive et son fichier `SHA256SUMS` dans le dossier donné.
-- `check-archive.sh` compare l'archive à la liste de ce qu'elle peut contenir : rien d'autre, chaque fichier à root et écrit par lui seul, les scripts d'installation exécutables et sans retour chariot, les fichiers nécessaires à l'installation présents, ainsi que la licence et la politique de sécurité.
+- `check-archive.sh` compare l'archive à la liste de ce qu'elle peut contenir : rien d'autre, chaque fichier à root et écrit par lui seul, les scripts d'installation exécutables et sans retour chariot, les fichiers nécessaires à l'installation présents, ainsi que la licence, les licences des paquets embarqués, la politique de sécurité et le guide de contribution ; `THIRD-PARTY-LICENSES.txt` à la racine, jamais sous `public/`.
+
+`THIRD-PARTY-LICENSES.txt` donne la licence de chaque paquet que l'interface compilée embarque : la minification retire des scripts les mentions de licence que les paquets portent dans leurs sources, alors que la plupart de ces licences demandent qu'elles accompagnent chaque copie. Un bloc par paquet et par version, triés par nom puis par version : le nom, la version et l'identifiant de licence lus dans le `package.json` du paquet, puis le texte complet de ses fichiers de licence (ceux dont le nom commence par `LICENSE`, `LICENCE` ou `COPYING`), ou la mention qu'il n'en livre pas. Y figurent les paquets dont le code est dans les scripts du build, worker des schémas compris, ceux que la feuille de style importe ou dont le build copie les fichiers (les polices), et le cœur de `vite-plus`, d'où vient le code que le bundler ajoute de lui-même.
+
+`npm run build` l'écrit à la racine du dépôt, où Git l'ignore, une fois les fichiers du build produits ; deux builds des mêmes sources donnent le même fichier. Un paquet dont le `package.json` ne déclare aucune licence fait échouer le build. Le fichier n'est jamais placé sous `public/`, que le serveur web sert : il donne le nom et la version de chaque paquet, qu'aucun visiteur non connecté ne doit pouvoir lire.
 
 Sous Windows, les deux scripts se lancent dans Git Bash, où `composer` doit être une commande que Bash trouve : un `composer.bat` ne suffit pas.
 
@@ -228,7 +232,7 @@ Deux contrôles, sans dépendance, tournent dans la CI et par une commande :
 npm run docs:check
 ```
 
-- liens : dans `README.md`, `CHANGELOG.md` et `documentation/`, chaque lien relatif mène à un fichier suivi par Git, et chaque ancre à un titre de ce fichier ; un lien externe n'est jamais appelé ; chaque page de `documentation/` est liée depuis le sommaire ;
+- liens : dans `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, le modèle de pull request (`.github/pull_request_template.md`) et `documentation/`, chaque lien relatif mène à un fichier suivi par Git, et chaque ancre à un titre de ce fichier, qu'il soit écrit en Markdown ou dans un attribut HTML `href`, `src` ou `srcset` (chaque adresse de ce dernier) ; un lien externe n'est jamais appelé ; chaque page de `documentation/` est liée depuis le sommaire ;
 - libellés : dans `documentation/guide/`, chaque texte en gras est une valeur de `lang/fr.json`, éventuellement avec ses paramètres (`:count`, `:name`…) remplacés par un texte quelconque, ou l'une de ses formes plurielles ; le gras par tirets bas est refusé.
 
 Chaque erreur donne le fichier et la ligne. Les contrôles s'essaient eux-mêmes sur les dossiers d'exemples de `scripts/docs/fixtures/` :
@@ -239,12 +243,27 @@ node --test scripts/docs/checks.test.mjs
 
 Un lien ne compte qu'une fois le fichier visé suivi par Git : après avoir créé une page, ajoutez-la à l'index (`git add`) avant de lancer les contrôles.
 
+## Images du README
+
+Les images de `README.md` sont dans `documentation/images/`, chacune en deux versions, pour le thème sombre et le thème clair de GitHub (`-dark` et `-light`) :
+
+- les logos, `logo-dark.png` et `logo-light.png`, dessinés pour le projet à partir du symbole de `public/favicon.svg`, avec le mot « Torsade » en Barlow 600 ;
+- les captures de l'accueil, `home-dark.png` et `home-light.png`, et du schéma physique du site Siège, `physical-diagram-dark.png` et `physical-diagram-light.png`, prises dans les données de démonstration par le test des captures.
+
+```bash
+npm run build
+npx playwright test tests/e2e/screenshots.spec.ts -g "pictures of the README"
+```
+
+La commande dépose `readme-home.png` et `readme-physical-diagram.png` dans `test-results/screenshots/dark/` et `test-results/screenshots/light/`, qui se copient dans `documentation/images/` sous les noms ci-dessus. L'accueil est pris en haut de page, dans une fenêtre de 1280 × 800, sans le numéro de version : celui-ci, en bas du menu, daterait l'image à chaque version, et sa ligne, qu'il partage avec le rôle, est masquée pour la capture seulement. Le schéma physique est pris dans son cadre, agrandi une fois et déplacé pour que le bâtiment principal le remplisse, afin que les noms des équipements se lisent sur le README. Les captures se refont quand l'accueil ou le schéma physique change visiblement.
+
 ## Contribuer
 
 - Une contribution est reçue sous la licence de Torsade, la licence publique générale GNU, version 3 ou toute version ultérieure, sans cession de droits : aucun accord de contributeur n'est demandé. Voir la [licence](../README.md#licence).
 - Code, noms de tables et de colonnes, commentaires, messages de commit et `CHANGELOG.md` sont en anglais ; l'interface et la documentation, en français. Chaque texte de l'interface passe par les traductions (`lang/fr.json`).
 - Une branche par sujet, nommée `feat/`, `fix/` ou `chore/` suivi d'un nom court en anglais.
 - Commits au format Conventional Commits : `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `ci:`. Un sujet par commit.
+- Le titre d'une pull request suit le même format, en anglais : `fix: keep the filter of a list after saving`, par exemple.
 - Fins de ligne LF dans tout le dépôt, imposées par `.gitattributes`, sauf pour les fichiers `.bat` et `.cmd` ; la CI refuse un fichier texte enregistré autrement. Les scripts shell s'exécutent sur Debian, où un retour chariot les casserait.
 - Avant chaque commit : `npm run build`, `vendor/bin/pint --test`, `vendor/bin/phpstan analyse`, `npm run check`, `npm run types:check`, les tests de la partie modifiée, `npm run docs:check` quand la documentation change, `shellcheck` quand un script shell change. Avant de pousser : la suite PHP complète et `npm run test:e2e`.
 - Les tests tournent sur MariaDB, base `torsade_test`, jamais sur SQLite. Chaque comportement a son test de fonctionnalité, y compris les refus : un utilisateur sans droit reçoit une erreur 403.

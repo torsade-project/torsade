@@ -43,3 +43,4 @@ L'installation et l'exploitation d'un serveur Torsade, sur une machine Debian 13
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | [Développement](developpement.md)       | Prérequis, installation locale, commandes, tests, démonstration, archive, documentation, conventions |
 | [Politique de sécurité](../SECURITY.md) | Signaler une faille en privé, versions qui reçoivent les correctifs                                  |
+| [Contribuer](../CONTRIBUTING.md)        | Signaler un problème, proposer une idée ou une modification, licence des contributions               |

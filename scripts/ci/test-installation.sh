@@ -436,6 +436,7 @@ scenario_check() {
     # A change of the configuration, as the documentation gives it.
     sed -i 's/^APP_DEBUG=.*/APP_DEBUG=true/' /etc/torsade/torsade.env
     runuser -u torsade -- bash -c 'umask 0027 && php8.4 artisan optimize'
+    runuser -u torsade -- find bootstrap/cache -type f -exec chmod 0640 {} +
     systemctl reload php8.4-fpm
     if runuser -u torsade -- php8.4 artisan torsade:check > "$state/check.txt" 2>&1; then
         fail "torsade:check fails with APP_DEBUG true"
@@ -448,6 +449,7 @@ scenario_check() {
     sed -i 's/^APP_DEBUG=.*/APP_DEBUG=false/' /etc/torsade/torsade.env
     check ".env keeps its owner and mode" test "$(mode_of /etc/torsade/torsade.env)" = "640 root:torsade"
     runuser -u torsade -- bash -c 'umask 0027 && php8.4 artisan optimize'
+    runuser -u torsade -- find bootstrap/cache -type f -exec chmod 0640 {} +
     systemctl reload php8.4-fpm
     check "torsade:check passes again" runuser -u torsade -- php8.4 artisan torsade:check
     check "the files of the cache stay 0640" \
@@ -820,7 +822,7 @@ scenario_proxy() {
     # Nginx as the documentation says.
     sed -i 's/^TRUSTED_PROXIES=.*/TRUSTED_PROXIES=127.0.0.1/' /etc/torsade/torsade.env
     printf '%s\n' 'set_real_ip_from 127.0.0.1;' 'real_ip_header X-Forwarded-For;' >> /etc/torsade/nginx-local.conf
-    (cd /opt/torsade/current && runuser -u torsade -- bash -c 'umask 0027 && php8.4 artisan optimize')
+    (cd /opt/torsade/current && runuser -u torsade -- bash -c 'umask 0027 && php8.4 artisan optimize' && runuser -u torsade -- find bootstrap/cache -type f -exec chmod 0640 {} +)
     systemctl reload php8.4-fpm
     check "Nginx accepts the configuration" nginx -t
     check "Nginx reads it again" reload_nginx
@@ -872,7 +874,7 @@ scenario_proxy() {
 
     cp "$state/nginx-local.conf" /etc/torsade/nginx-local.conf
     cp -p "$state/torsade.env" /etc/torsade/torsade.env
-    (cd /opt/torsade/current && runuser -u torsade -- bash -c 'umask 0027 && php8.4 artisan optimize')
+    (cd /opt/torsade/current && runuser -u torsade -- bash -c 'umask 0027 && php8.4 artisan optimize' && runuser -u torsade -- find bootstrap/cache -type f -exec chmod 0640 {} +)
     systemctl reload php8.4-fpm
     nginx -t
     check "Nginx reads its configuration again" reload_nginx

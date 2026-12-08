@@ -16,6 +16,7 @@ const capture = async (
     page: Page,
     theme: Theme,
     name: string,
+    { fullPage = true }: { fullPage?: boolean } = {},
 ): Promise<void> => {
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => document.fonts.ready);
@@ -29,7 +30,7 @@ const capture = async (
 
     await page.screenshot({
         path: path.join(DIRECTORY, theme, `${name}.png`),
-        fullPage: true,
+        fullPage,
         animations: 'disabled',
     });
 };
@@ -316,6 +317,92 @@ for (const theme of THEMES) {
             await page.setViewportSize({ width: 360, height: 844 });
             await expect(firewall).toBeVisible();
             await capture(page, theme, 'diagram-physical-narrow');
+        });
+
+        // The two pictures of the README of the repository, from the
+        // demonstration: the top of the home page on a screen, and the
+        // physical diagram of the head office in its frame. They are copied
+        // into documentation/images/ when these screens change.
+        test('the pictures of the README: home and physical diagram', async ({
+            page,
+            logIn,
+        }) => {
+            await page.setViewportSize({ width: 1280, height: 800 });
+            await logIn('admin');
+
+            await page.goto('/dashboard');
+            await expect(
+                page.getByRole('region', { name: 'Synthèse' }),
+            ).toBeVisible();
+
+            // The version at the foot of the menu would date the picture at
+            // each release: it is hidden for the picture only, with the role
+            // that shares its line. The style option of the screenshot would
+            // add a style element without the nonce, which the content
+            // security policy refuses: the element is hidden through its own
+            // style instead, then shown again.
+            const version = page.locator('[data-test="app-version"]');
+
+            await expect(version).toBeVisible();
+            await version.evaluate((element) => {
+                (element as HTMLElement).style.visibility = 'hidden';
+            });
+            await capture(page, theme, 'readme-home', { fullPage: false });
+            await version.evaluate((element) => {
+                (element as HTMLElement).style.visibility = '';
+            });
+
+            // Fitted, the names of the devices could not be read on the
+            // picture shown 860 pixels wide: the frame is made as tall as it
+            // gets, the diagram is zoomed in once, then moved so that the
+            // main building, from the firewall down to the offices of the
+            // floors, fills the frame.
+            await page.setViewportSize({ width: 1280, height: 1100 });
+            await page.goto('/diagrams/physical');
+            await page
+                .getByLabel('Site', { exact: true })
+                .selectOption({ label: 'Siège' });
+
+            const firewall = page.locator(
+                '[data-test="diagram"] a[data-device="fw-siege"]',
+            );
+            const frame = page.locator('[data-test="diagram-frame"]');
+
+            await expect(firewall).toBeVisible();
+            await frame.locator('[data-test="fit"]').click();
+            await frame.locator('[data-test="zoom-in"]').click();
+
+            const inFrame = await frame.boundingBox();
+            const before = await firewall.boundingBox();
+
+            if (inFrame === null || before === null) {
+                throw new Error('The diagram is not on the page.');
+            }
+
+            // Dragged by the background, along the left edge of the frame.
+            const from = {
+                x: inFrame.x + 12,
+                y: inFrame.y + inFrame.height / 2,
+            };
+
+            await page.mouse.move(from.x, from.y);
+            await page.mouse.down();
+            await page.mouse.move(from.x, from.y + inFrame.y + 40 - before.y, {
+                steps: 5,
+            });
+            await page.mouse.up();
+            await expect
+                .poll(async () => (await firewall.boundingBox())?.y)
+                .toBeCloseTo(inFrame.y + 40, -1);
+            await page.evaluate(() => document.fonts.ready);
+            await frame.screenshot({
+                path: path.join(
+                    DIRECTORY,
+                    theme,
+                    'readme-physical-diagram.png',
+                ),
+                animations: 'disabled',
+            });
         });
 
         // The logical diagram of the head office: its subnets, the

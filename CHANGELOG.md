@@ -9,6 +9,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-08
+
+Upgrading from 0.20.0 runs no migration and asks nothing of the administrator. The PHP dependencies are updated for security advisories.
+
+### Added
+
+- The archive of a release ships `THIRD-PARTY-LICENSES.txt` at its root: the name, the version, the licence identifier and the full licence text of every third-party package the compiled interface embeds, in its scripts, in the worker of the diagrams and in its stylesheet, and of its typefaces. Each build of the front end writes it at the root of the repository; it is never placed under `public/`, which would tell visitors who are not signed in the version of each package. The check of the archive requires it at the root and refuses it under `public/`.
+- `README.md` presents the project: logo, links, badges of the version, the CI, the licence and Debian 13, screenshots of the home page and of the physical diagram that follow the theme of GitHub, why Torsade, its functions, the installation, its state, the documentation, the contribution and the licence, and a summary in English at the end.
+- `CONTRIBUTING.md` tells how to report a problem or suggest an idea, that a vulnerability is never reported in public, what Torsade does not do, how to propose a change, and that a contribution is received under `GPL-3.0-or-later`, without any assignment of rights; it ends with a paragraph in English. The table of contents of the documentation links to it, and the archive of a release ships it, as it ships `LICENSE` and `SECURITY.md`.
+- Two issue forms, "Signaler un problème" and "Proposer une idée", replace the blank issue, next to links to the security policy and to the documentation; a template of pull requests recalls that a security fix is never proposed in a public pull request, and lists the checks of a contribution.
+
+### Changed
+
+- The example shown in the email fields is `nom@example.com`, in a domain reserved for examples, instead of an address in a domain anyone may register.
+- The procedure that changes the configuration (`documentation/administration/exploitation.md`) sets the files of the cache back to mode 0640 after `artisan optimize`, as the installation and the update already do: Laravel 13.45 writes these files through `Filesystem::replace`, which gives them mode 0750 under the umask 0027 of the procedure.
+- For contributors: `vue-tsc` stays within the 3.3 series (`~3.3.13`), and `pnpm-workspace.yaml`, inherited from the starter kit, is removed: npm is the only package manager.
+
+### Security
+
+- The PHP dependencies affected by the 56 security advisories published since 0.20.0 are updated, each within its major version:
+    - `laravel/framework` 13.35.0 → 13.45.0;
+    - `symfony/http-foundation` 8.1.9 → 8.2.0;
+    - `symfony/http-kernel` 8.0.15 → 8.1.13;
+    - `symfony/mailer` 8.0.15 → 8.1.12;
+    - `symfony/mime` 8.0.15 → 8.2.0;
+    - `symfony/routing` 8.0.15 → 8.1.12;
+    - `symfony/serializer` 8.0.15 → 8.1.13;
+    - `symfony/yaml` 8.1.9 → 8.1.13, a dependency of the development tools only, not in the archive;
+    - `web-auth/webauthn-lib` 5.3.9 → 5.3.18, `spomky-labs/cbor-php` 3.4.2 → 3.5.0 and `spomky-labs/pki-framework` 1.6.3 → 1.6.4, dependencies of the passkeys, which stay turned off.
+- With them, as these versions require: `symfony/property-access` 8.0.8 → 8.2.0, `symfony/var-dumper` 8.0.15 → 8.1.12, and the new `symfony/polyfill-deepclone` 1.43.2.
+- The tools of development move to vite-plus 1.5.1 (GHSA-p79r-mf8q-r78h, GHSA-5qr3-w62x-jmwx), with its core as `vite`, and to ws 8.23.1 (GHSA-37g9-w4hg-h9qr). None of these packages is in the archive of a release: of the core, the compiled interface only holds the small helpers that the bundler adds to its scripts, its runtime and the preloading of chunks.
+
 ## [0.20.0] - 2026-10-22
 
 Upgrading from 0.19.0 runs no migration and asks nothing of the administrator: the application does not change. This is the first public version of Torsade.
