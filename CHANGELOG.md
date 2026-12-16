@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.1] - 2026-12-16
+
+Upgrading from 0.21.0 runs no migration and asks nothing of the administrator: the application does not change. The PHP dependencies are updated: the Symfony components move to their 8.2 branch, and the other packages affected by security advisories to the latest release of their major version.
+
 ### Security
 
 - The PHP dependencies outside the Symfony components that are affected by the 19 security advisories reported by `composer audit` since 0.21.0 are updated, each within its major version:
