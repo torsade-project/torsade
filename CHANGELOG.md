@@ -24,7 +24,7 @@ Upgrading from 0.21.0 runs no migration and asks nothing of the administrator: t
     - `laravel/pint` 1.32.1 → 1.33.0, a tool of development only, not in the archive.
 - The Symfony components move to their 8.2 branch, which receives bug and security fixes until the end of July 2027: the 8.0 branch has received none since the end of July 2026, and the 8.1 branch only receives them until the end of January 2027. This also fixes the 33 security advisories that `composer audit` reports on `symfony/error-handler`, `symfony/http-foundation`, `symfony/http-kernel`, `symfony/mailer`, `symfony/mime`, `symfony/routing` and `symfony/serializer`:
     - `symfony/clock` 8.0.8 → 8.2.0;
-    - `symfony/console` 7.4.20 → 8.2.2, a new major version: the 8.2 releases of the other components refuse an older console;
+    - `symfony/console` 7.4.20 → 8.2.2, a new major version: the 8.2 releases of `symfony/http-kernel`, `symfony/mailer`, `symfony/routing`, `symfony/serializer`, `symfony/translation`, `symfony/uid`, `symfony/var-dumper` and `symfony/yaml` refuse an older console;
     - `symfony/css-selector` 8.0.9 → 8.2.1;
     - `symfony/error-handler` 8.0.15 → 8.2.2;
     - `symfony/event-dispatcher` 8.0.15 → 8.2.1;
