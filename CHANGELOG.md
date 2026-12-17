@@ -9,6 +9,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.1] - 2026-12-17
+
+Upgrading from 0.21.0 runs no migration and asks nothing of the administrator: the application does not change. The PHP dependencies are updated: the Symfony components move to their 8.2 branch, and the other packages affected by security advisories to a release of their major version that fixes them.
+
+### Security
+
+- The PHP dependencies outside the Symfony components that are affected by the 20 security advisories reported by `composer audit` since 0.21.0 are updated, each within its major version:
+    - `laravel/framework` 13.45.0 → 13.48.0;
+    - `guzzlehttp/guzzle` 8.2.0 → 8.8.1, with `guzzlehttp/promises` 3.0.2 → 3.2.0 and `guzzlehttp/psr7` 3.1.0 → 3.6.2, which it requires;
+    - `league/commonmark` 2.10.3 → 2.10.13;
+    - `nesbot/carbon` 3.14.2 → 3.15.2, with the new `symfony/polyfill-time` 1.42.0, which it requires;
+    - `vlucas/phpdotenv` 5.7.0 → 5.8.1;
+    - `laravel/pint` 1.32.1 → 1.33.0, a tool of development only, not in the archive.
+- The Symfony components move to their 8.2 branch, which receives bug and security fixes until the end of July 2027: the 8.0 branch has received none since the end of July 2026, and the 8.1 branch only receives them until the end of January 2027. This also fixes the 33 security advisories that `composer audit` reports on `symfony/error-handler`, `symfony/http-foundation`, `symfony/http-kernel`, `symfony/mailer`, `symfony/mime`, `symfony/routing` and `symfony/serializer`:
+    - `symfony/clock` 8.0.8 → 8.2.0;
+    - `symfony/console` 7.4.20 → 8.2.2, a new major version: the 8.2 releases of `symfony/http-kernel`, `symfony/mailer`, `symfony/routing`, `symfony/serializer`, `symfony/translation`, `symfony/uid`, `symfony/var-dumper` and `symfony/yaml` refuse an older console;
+    - `symfony/css-selector` 8.0.9 → 8.2.1;
+    - `symfony/error-handler` 8.0.15 → 8.2.2;
+    - `symfony/event-dispatcher` 8.0.15 → 8.2.1;
+    - `symfony/finder` 8.0.14 → 8.2.2;
+    - `symfony/http-foundation` 8.2.0 → 8.2.2;
+    - `symfony/http-kernel` 8.1.13 → 8.2.2;
+    - `symfony/mailer` 8.1.12 → 8.2.2;
+    - `symfony/mime` 8.2.0 → 8.2.2;
+    - `symfony/process` 8.0.13 → 8.2.2;
+    - `symfony/property-access` 8.2.0 → 8.2.2;
+    - `symfony/property-info` 8.0.15 → 8.2.2;
+    - `symfony/routing` 8.1.12 → 8.2.2;
+    - `symfony/serializer` 8.1.13 → 8.2.2;
+    - `symfony/string` 8.0.15 → 8.2.2;
+    - `symfony/translation` 8.0.14 → 8.2.2;
+    - `symfony/type-info` 8.0.9 → 8.2.1;
+    - `symfony/uid` 8.0.9 → 8.2.1;
+    - `symfony/var-dumper` 8.1.12 → 8.2.1;
+    - `symfony/yaml` 8.1.13 → 8.2.2, a dependency of the development tools only, not in the archive.
+- With them, within their major versions: the contracts `symfony/deprecation-contracts`, `symfony/event-dispatcher-contracts` and `symfony/translation-contracts` 3.7.1 → 3.8.1 and `symfony/service-contracts` 3.7.3 → 3.8.1, and the polyfills `symfony/polyfill-deepclone` 1.43.2 → 1.44.1, `symfony/polyfill-intl-grapheme`, `symfony/polyfill-mbstring` and `symfony/polyfill-php86` 1.43.0 → 1.44.1, `symfony/polyfill-php85` 1.43.0 → 1.44.0. `symfony/polyfill-uuid` is removed: `symfony/uid` 8.2 no longer requires it, and nothing else does.
+
 ## [0.21.0] - 2026-12-08
 
 Upgrading from 0.20.0 runs no migration and asks nothing of the administrator. The PHP dependencies are updated for security advisories.
