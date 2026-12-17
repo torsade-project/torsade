@@ -9,15 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.21.1] - 2026-12-16
+## [0.21.1] - 2026-12-17
 
-Upgrading from 0.21.0 runs no migration and asks nothing of the administrator: the application does not change. The PHP dependencies are updated: the Symfony components move to their 8.2 branch, and the other packages affected by security advisories to the latest release of their major version.
+Upgrading from 0.21.0 runs no migration and asks nothing of the administrator: the application does not change. The PHP dependencies are updated: the Symfony components move to their 8.2 branch, and the other packages affected by security advisories to a release of their major version that fixes them.
 
 ### Security
 
-- The PHP dependencies outside the Symfony components that are affected by the 19 security advisories reported by `composer audit` since 0.21.0 are updated, each within its major version:
+- The PHP dependencies outside the Symfony components that are affected by the 20 security advisories reported by `composer audit` since 0.21.0 are updated, each within its major version:
     - `laravel/framework` 13.45.0 → 13.48.0;
-    - `guzzlehttp/guzzle` 8.2.0 → 8.8.0, with `guzzlehttp/promises` 3.0.2 → 3.2.0 and `guzzlehttp/psr7` 3.1.0 → 3.6.2, which it requires;
+    - `guzzlehttp/guzzle` 8.2.0 → 8.8.1, with `guzzlehttp/promises` 3.0.2 → 3.2.0 and `guzzlehttp/psr7` 3.1.0 → 3.6.2, which it requires;
     - `league/commonmark` 2.10.3 → 2.10.13;
     - `nesbot/carbon` 3.14.2 → 3.15.2, with the new `symfony/polyfill-time` 1.42.0, which it requires;
     - `vlucas/phpdotenv` 5.7.0 → 5.8.1;
