@@ -39,6 +39,35 @@ test('an administrator sees the recent activity, after the other modules', async
 
     await activity.getByRole('link', { name: 'Ouvrir le journal' }).click();
     await expect(page).toHaveURL(/\/activity-log$/);
+    await expect(
+        page.getByText(
+            'Les entrées sont conservées 365 jours ; les plus anciennes sont supprimées chaque nuit.',
+        ),
+    ).toBeVisible();
+});
+
+test('the activity log tells a retention period that is not valid', async ({
+    page,
+    logIn,
+}) => {
+    await logIn('admin');
+
+    // The server of the tests has a valid period: the page receives none,
+    // as it does for a setting that is not valid.
+    await page.route('**/activity-log', async (route) => {
+        const response = await route.fetch();
+        const json = await response.json();
+        json.props.retentionDays = null;
+        await route.fulfill({ response, json });
+    });
+
+    await page.getByRole('link', { name: 'Ouvrir le journal' }).click();
+    await expect(
+        page.getByText(
+            "La durée de conservation n'est pas valide : les anciennes entrées ne sont plus supprimées. La commande torsade:check dit quoi corriger.",
+        ),
+    ).toBeVisible();
+    await expect(page.getByText('Les entrées sont conservées')).toHaveCount(0);
 });
 
 test('a reader has no recent activity, nor the way to the log', async ({

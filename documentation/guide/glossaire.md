@@ -78,7 +78,7 @@ Se dit d'un VLAN transporté avec son numéro dans chaque trame, ce qui permet �
 
 ## Journal
 
-Historique en lecture seule de toutes les créations, modifications et suppressions, et des événements de connexion : qui, quand, quoi, avant et après. Voir [comptes et journal](comptes-et-journal.md).
+Historique en lecture seule de toutes les créations, modifications et suppressions, et des événements de connexion : qui, quand, quoi, avant et après. Les entrées sont supprimées au terme de leur durée de conservation, un an par défaut. Voir [comptes et journal](comptes-et-journal.md).
 
 ## LACP
 

@@ -12,3 +12,31 @@ updates:
       github-actions:
         patterns:
           - "*"
+
+  # The security updates of the PHP and npm dependencies, one pull request
+  # for each: an advisory often touches several packages, and a pull request
+  # that fixes only one of them stays red, as the audits of the CI still
+  # report the others. No version updates: the limit of 0 turns them off and
+  # leaves the security updates on. The schedule is required by the syntax;
+  # it only concerns the version updates.
+  - package-ecosystem: "composer"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 0
+    groups:
+      composer-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 0
+    groups:
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"

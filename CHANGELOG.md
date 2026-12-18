@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Upgrading from 0.21.1 runs no migration. It installs and turns on the timer that deletes, each night, the entries of the activity log older than 365 days: the first night deletes every entry already past that age. To keep them longer, up to 1095 days, set `ACTIVITY_LOG_RETENTION_DAYS` in `/etc/torsade/torsade.env` **before** the update, which refuses to start with a value that is not valid. The backup the update makes first still holds every entry, until it is deleted like the others after `KEEP_DAYS` days, 14 by default: copy it elsewhere to keep it longer.
+
+### Added
+
+- The entries of the activity log, sign-ins included, are kept for a limited time: 365 days by default. They hold names and IP addresses, which are personal data, and were kept forever. Each night, a new timer, `torsade-purge-activity.timer`, runs the new command `torsade:purge-activity`, which deletes the older ones; when it deletes any, the log receives one entry, "Journal purgé", with their number and the period applied. The page of the activity log says how long entries are kept.
+- The variable `ACTIVITY_LOG_RETENTION_DAYS` of `/etc/torsade/torsade.env` sets that period, from 180 to 1095 days. A new installation writes it at 365; an update does not touch the file, and a missing or empty variable stands for 365. With any other value the purge deletes nothing and fails, and `torsade:check` says what to correct. The variable is one of the settings a backup keeps and `torsade-restore --configuration` brings back.
+
+### Changed
+
+- An update turns on the timers that its version brings; one that was already there and that the administrator turned off stays off. `torsade-restore --release` takes away the timers that the version it goes back to does not have.
+- For contributors: the development and the CI run on Node.js 26 (`^26.0.0`), which receives security fixes until the end of April 2029, instead of Node.js 22, which stops receiving them at the end of April 2027. A server still needs no Node.js.
+
+### Security
+
+- The three services that the timers of Torsade start, `torsade-backup`, `torsade-purge-activity` and `torsade-purge-health-cache`, are confined by systemd: none of the privileges of root, but, for the backup, the one to read and delete files whoever owns them; a read-only file system but for what each one writes; no network, devices, kernel settings nor home folders; private temporary folders; the system calls of an ordinary service only. An update rewrites these services. Those of Debian (PHP-FPM, Nginx, MariaDB) are not changed. `documentation/administration/securite.md` says what is restricted and how to see it, with `systemd-analyze security`.
+
 ## [0.21.1] - 2026-12-17
 
 Upgrading from 0.21.0 runs no migration and asks nothing of the administrator: the application does not change. The PHP dependencies are updated: the Symfony components move to their 8.2 branch, and the other packages affected by security advisories to a release of their major version that fixes them.

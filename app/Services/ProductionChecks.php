@@ -4,6 +4,7 @@
 
 namespace App\Services;
 
+use App\Support\ActivityLogRetention;
 use App\Support\DatabaseAccountPrivileges;
 use App\Support\ProductionCheck;
 use FilesystemIterator;
@@ -18,7 +19,7 @@ use Throwable;
 
 /**
  * The checks of a production installation: the environment, the session
- * cookie, the caches, the rights on the files, the database and the
+ * cookie, the retention of the activity log, the caches, the rights on the files, the database and the
  * privileges of its account. Each one reads, and none writes; none puts a
  * secret value in what it says. The rights on the files are those of
  * Linux: on another system, these checks are left out.
@@ -49,6 +50,7 @@ class ProductionChecks
             $this->key(),
             $this->url(),
             $this->sessionCookie(),
+            $this->activityLogRetention(),
             $this->configurationCached(),
             $this->routesCached(),
             $this->viewsCached(),
@@ -123,6 +125,24 @@ class ProductionChecks
             ? ProductionCheck::pass($name)
             : ProductionCheck::fail($name, __(':wrong. Check SESSION_COOKIE, SESSION_SECURE_COOKIE, SESSION_PATH and SESSION_DOMAIN in .env.', [
                 'wrong' => ucfirst(implode(', ', $wrong)),
+            ]));
+    }
+
+    /**
+     * With a period that is not valid, the nightly purge of the activity log
+     * deletes nothing.
+     */
+    private function activityLogRetention(): ProductionCheck
+    {
+        $name = __('The retention period of the activity log is valid');
+
+        return ActivityLogRetention::days() !== null
+            ? ProductionCheck::pass($name)
+            : ProductionCheck::fail($name, __('Set :variable in .env to a whole number of days from :min to :max, or leave it empty for :default, then rebuild the configuration cache.', [
+                'variable' => ActivityLogRetention::VARIABLE,
+                'min' => ActivityLogRetention::MIN_DAYS,
+                'max' => ActivityLogRetention::MAX_DAYS,
+                'default' => ActivityLogRetention::DEFAULT_DAYS,
             ]));
     }
 

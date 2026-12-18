@@ -10,4 +10,56 @@ Wants=mariadb.service
 
 [Service]
 Type=oneshot
+UMask=0077
+# The folder of the backups, made again if it is gone: this command runs
+# without the confinement below.
+ExecStartPre=+/usr/bin/install -d -m 0700 -o root -g root /var/backups/torsade
 ExecStart=/usr/local/sbin/torsade-backup
+
+# Confinement. The script runs as root, to reach MariaDB by its socket, but
+# keeps one privilege of root only: to read the configuration and to delete
+# the old backups whoever owns them. Without it, a file whose owner was
+# changed by hand would be left out of the backup, or kept for ever.
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_DAC_OVERRIDE
+
+# Files: everything is read-only, but the backups and the folder of the
+# locks, shared with the commands of administration, thus never removed.
+# The "-" lets the command that makes the first one run when it is missing.
+ProtectSystem=strict
+ReadWritePaths=-/var/backups/torsade
+RuntimeDirectory=torsade
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+ProtectHome=yes
+PrivateTmp=yes
+PrivateMounts=yes
+
+# The kernel, the devices and the other processes.
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProcSubset=pid
+
+# No network: the sockets of MariaDB and of the journal are files.
+PrivateNetwork=yes
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX
+
+# What the processes may ask the kernel. A call refused is an error for
+# the program, which tells it. The script sets the owner of its folders.
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallFilter=@chown
+SystemCallErrorNumber=EPERM

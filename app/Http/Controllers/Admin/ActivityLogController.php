@@ -10,6 +10,7 @@ use App\Http\Presenters\ActivityPresenter;
 use App\Http\Requests\Admin\ActivityLogIndexRequest;
 use App\Models\Activity;
 use App\Models\User;
+use App\Support\ActivityLogRetention;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Inertia\Inertia;
@@ -18,7 +19,7 @@ use Inertia\Response;
 /**
  * The activity log page, behind the "view-activity-log" gate. It only reads:
  * there is no route to modify or delete an entry, so that the log remains a
- * reliable record of who changed what.
+ * reliable record of who changed what. It says how long entries are kept.
  */
 class ActivityLogController extends Controller
 {
@@ -62,6 +63,8 @@ class ActivityLogController extends Controller
                 'from' => $filters['from'] ?? '',
                 'to' => $filters['to'] ?? '',
             ],
+            // Null when the period that was set is not valid.
+            'retentionDays' => ActivityLogRetention::days(),
             'users' => User::query()->orderBy('name')->get(['id', 'name', 'email'])
                 ->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email]),
             'events' => array_values(array_map(

@@ -61,6 +61,8 @@ TORSADE_SYSTEMD=/etc/systemd/system
 TORSADE_UNITS=(
     torsade-backup.service
     torsade-backup.timer
+    torsade-purge-activity.service
+    torsade-purge-activity.timer
     torsade-purge-health-cache.service
     torsade-purge-health-cache.timer
 )
@@ -85,9 +87,15 @@ TORSADE_KEPT_SETTINGS=(
     SESSION_LIFETIME
     LOG_LEVEL
     LOG_DAILY_DAYS
+    ACTIVITY_LOG_RETENTION_DAYS
     TRUSTED_HOSTS
     TRUSTED_PROXIES
 )
+
+# The bounds of the retention period of the activity log, in days, which
+# the application holds too.
+TORSADE_RETENTION_MIN_DAYS=180
+TORSADE_RETENTION_MAX_DAYS=1095
 
 # --- Messages ---------------------------------------------------------------
 
@@ -212,6 +220,17 @@ conf_set() {
     chown --reference="$file" "$file.new"
     chmod --reference="$file" "$file.new"
     mv -T "$file.new" "$file"
+}
+
+# Whether a value of ACTIVITY_LOG_RETENTION_DAYS, as a file of settings
+# holds it, is one the application accepts: empty, or a whole number within
+# the bounds, quoted or not, with or without a comment after it.
+valid_retention_days() {
+    local value
+    value="$(sed -E "s/[[:space:]]*#.*\$//; s/[[:space:]]+\$//; s/^(['\"])(.*)\\1\$/\\2/" <<< "$1")"
+    [ -n "$value" ] || return 0
+    [[ "$value" =~ ^[1-9][0-9]{0,3}$ ]] \
+        && [ "$value" -ge "$TORSADE_RETENTION_MIN_DAYS" ] && [ "$value" -le "$TORSADE_RETENTION_MAX_DAYS" ]
 }
 
 # Directories with their mode and owner, whether they exist or not.
@@ -417,7 +436,7 @@ check_configuration() {
 # (the .env file, nginx-local.conf, backup.conf) are only created when they
 # are missing.
 write_managed_files() {
-    local deploy="$1" host ipv6 command unit
+    local deploy="$1" host ipv6 command unit new_timers=()
 
     host="$(conf_get TORSADE_HOST "$TORSADE_SETTINGS")"
     ipv6=no
@@ -453,14 +472,40 @@ write_managed_files() {
         install -m 0644 "$deploy/nginx/nginx-local.conf" "$TORSADE_NGINX_LOCAL"
     fi
 
-    # The daily backup and the daily purge of the cache of the health check.
+    # The daily backup and the daily purges, of the activity log and of the
+    # cache of the health check. A version that does not have one of them
+    # yet, when going back to it, leaves no unit that would call a command
+    # it does not know.
     for unit in "${TORSADE_UNITS[@]}"; do
+        if [ ! -f "$deploy/systemd/$unit" ]; then
+            remove_unit "$unit"
+            continue
+        fi
+        if [[ "$unit" == *.timer ]] && [ ! -f "$TORSADE_SYSTEMD/$unit" ]; then
+            new_timers+=("$unit")
+        fi
         install -m 0644 "$deploy/systemd/$unit" "$TORSADE_SYSTEMD/$unit"
     done
     if [ ! -f "$TORSADE_BACKUP_CONF" ]; then
         install -m 0644 "$deploy/backup.conf" "$TORSADE_BACKUP_CONF"
     fi
     run systemctl daemon-reload
+
+    # A timer that a version brings starts with it. One that was already
+    # there is left as it is: the administrator may have turned it off.
+    if [ "${#new_timers[@]}" -gt 0 ]; then
+        run systemctl enable --now "${new_timers[@]}"
+    fi
+}
+
+# Takes away a unit of Torsade, its timer turned off first.
+remove_unit() {
+    local unit="$1"
+    [ -f "$TORSADE_SYSTEMD/$unit" ] || return 0
+    if [[ "$unit" == *.timer ]]; then
+        run systemctl disable --now "$unit"
+    fi
+    rm -f "$TORSADE_SYSTEMD/$unit"
 }
 
 # Keeps the last versions, the current one always among them.

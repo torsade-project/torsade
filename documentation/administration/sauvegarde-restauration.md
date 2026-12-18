@@ -6,12 +6,12 @@
 
 `torsade-backup` écrit chaque sauvegarde dans un dossier de `/var/backups/torsade/` nommé d'après sa date et son heure en temps universel, par exemple `/var/backups/torsade/20261017T023000Z/`, lisible par root seulement :
 
-| Fichier             | Contenu                                                                                                                                                                                        |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `database.sql.gz`   | export cohérent de la base `torsade`, pris en une transaction pendant que l'application tourne                                                                                                 |
-| `backup.info`       | version de Torsade, nom de la machine, date                                                                                                                                                    |
-| `configuration.env` | réglages conservés : `APP_KEY`, `APP_NAME`, `APP_LOCALE`, `APP_FALLBACK_LOCALE`, `APP_DISPLAY_TIMEZONE`, `SESSION_LIFETIME`, `LOG_LEVEL`, `LOG_DAILY_DAYS`, `TRUSTED_HOSTS`, `TRUSTED_PROXIES` |
-| `SHA256SUMS`        | empreintes des trois fichiers, vérifiées avant toute restauration                                                                                                                              |
+| Fichier             | Contenu                                                                                                                                                                                                                       |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `database.sql.gz`   | export cohérent de la base `torsade`, pris en une transaction pendant que l'application tourne                                                                                                                                |
+| `backup.info`       | version de Torsade, nom de la machine, date                                                                                                                                                                                   |
+| `configuration.env` | réglages conservés : `APP_KEY`, `APP_NAME`, `APP_LOCALE`, `APP_FALLBACK_LOCALE`, `APP_DISPLAY_TIMEZONE`, `SESSION_LIFETIME`, `LOG_LEVEL`, `LOG_DAILY_DAYS`, `ACTIVITY_LOG_RETENTION_DAYS`, `TRUSTED_HOSTS`, `TRUSTED_PROXIES` |
+| `SHA256SUMS`        | empreintes des trois fichiers, vérifiées avant toute restauration                                                                                                                                                             |
 
 `APP_KEY`, la clé de l'application, en fait partie : sans elle, les secrets de double authentification enregistrés dans la base sont illisibles. Une sauvegarde ne contient ni les mots de passe de la base ni la clé privée du certificat, propres à la machine.
 

@@ -14,7 +14,7 @@ La cible de production est Debian 13 avec PHP 8.4, MariaDB 11.8, Nginx et PHP-FP
 | PHP        | 8.4.1 ou plus récent, en ligne de commande et dans WampServer |
 | MariaDB    | 11.8                                                          |
 | Composer   | 2                                                             |
-| Node.js    | 22.18 ou plus récent, dans la branche 22                      |
+| Node.js    | 26                                                            |
 | npm        | fourni avec Node.js                                           |
 | Git        | 2.45.1 ou plus récent                                         |
 
@@ -122,7 +122,7 @@ La commande demande un nom et une adresse e-mail, génère un mot de passe aléa
 
 Les commandes `torsade:*` acceptent `--no-interaction` ; `torsade:create-admin` prend alors `--name` et `--email`.
 
-Deux commandes servent surtout en production, décrites dans [l'exploitation](administration/exploitation.md) : `torsade:check`, qui contrôle la configuration d'une installation de production, et `torsade:purge-health-cache`, qui vide le cache de `/up` de ses entrées expirées.
+Trois commandes servent surtout en production, décrites dans [l'exploitation](administration/exploitation.md) : `torsade:check`, qui contrôle la configuration d'une installation de production, `torsade:purge-activity`, qui supprime les entrées du journal d'activité plus anciennes que leur durée de conservation, et `torsade:purge-health-cache`, qui vide le cache de `/up` de ses entrées expirées.
 
 `torsade:reset-two-factor` est le recours quand l'unique administrateur a perdu son appareil et ses codes de récupération : personne ne peut alors réinitialiser sa double authentification depuis l'interface.
 
@@ -217,6 +217,21 @@ Sous Windows, les deux scripts se lancent dans Git Bash, où `composer` doit êt
 Les scripts shell, ceux de `scripts/` comme ceux de `deploy/`, passent `shellcheck --external-sources` dans la CI. Sur le poste, `bash -n` en vérifie la syntaxe et `shellcheck` le reste.
 
 La CI construit et vérifie l'archive à chaque push, puis l'installe sur Debian 13, dans des conteneurs qui démarrent systemd comme une machine (`scripts/ci/test-installation.sh`) : installation et reprise, HTTPS, en-têtes, droits des fichiers, première connexion, `torsade:check`, sauvegarde et restauration, mises à jour et leurs échecs, certificat d'une autorité avec HSTS, reconstruction sur une machine neuve. Ces essais demandent Docker et ne tournent que dans la CI.
+
+### Images de la CI
+
+La CI télécharge deux images, celle de MariaDB 11.8 pour les tests (`.github/workflows/ci.yml`) et celle de Debian 13 pour les machines du test d'installation (`scripts/ci/debian/Dockerfile`). Ce sont les images officielles de Docker, prises sur leur miroir d'Amazon ECR Public (`public.ecr.aws/docker/library/…`) : Docker Hub refuse par moments les téléchargements anonymes des machines de GitHub, que beaucoup de projets partagent.
+
+Chacune est épinglée par l'empreinte de son tag, la même sur le miroir et sur Docker Hub : la CI ne change pas d'image sans un commit. Pour rafraîchir une empreinte, la lire aux deux endroits, vérifier qu'elles sont identiques, puis la reporter avec la date du jour dans le fichier et son commentaire :
+
+```bash
+docker buildx imagetools inspect public.ecr.aws/docker/library/mariadb:11.8
+docker buildx imagetools inspect docker.io/library/mariadb:11.8
+docker buildx imagetools inspect public.ecr.aws/docker/library/debian:trixie
+docker buildx imagetools inspect docker.io/library/debian:trixie
+```
+
+L'empreinte à reporter est celle de la ligne `Digest` en tête de la réponse, celle de la liste qui couvre toutes les architectures, et non celle d'une seule.
 
 ## Documentation
 

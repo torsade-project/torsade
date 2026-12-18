@@ -32,6 +32,10 @@ enum ActivityEvent: string
 
     case CommandExecuted = 'console.command';
 
+    // The entries older than the retention period, deleted at once: one
+    // entry for all of them, with their number and the period.
+    case ActivityLogPurged = 'activity_log.purged';
+
     // The network documentation.
     case SiteCreated = 'site.created';
     case SiteUpdated = 'site.updated';
@@ -208,6 +212,7 @@ enum ActivityEvent: string
             self::TwoFactorEnabled => 'Two-factor authentication enabled',
             self::TwoFactorDisabled => 'Two-factor authentication disabled',
             self::CommandExecuted => 'Console command',
+            self::ActivityLogPurged => 'Activity log purged',
             self::SiteCreated => 'Site created',
             self::SiteUpdated => 'Site updated',
             self::SiteDeleted => 'Site deleted',

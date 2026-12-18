@@ -16,7 +16,11 @@ jobs:
     # Debian 13. Tests never run on SQLite.
     services:
       mariadb:
-        image: mariadb:11.8
+        # The tag 11.8, pinned by its digest on 2026-12-18. The image is the
+        # official one of Docker, from its mirror on Amazon ECR Public:
+        # Docker Hub refuses at times the anonymous downloads of the runners
+        # of GitHub, which many projects share. The digest is the same there.
+        image: public.ecr.aws/docker/library/mariadb:11.8@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
         env:
           # A throwaway server that only lives for the job: no password to
           # keep in the repository.
@@ -54,7 +58,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '26'
           cache: npm
 
       - name: Install PHP dependencies
@@ -182,7 +186,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '26'
           cache: npm
 
       - name: Check the shell scripts
@@ -336,7 +340,7 @@ jobs:
         run: |
           for machine in torsade-1 torsade-2 torsade-3; do
             echo "::group::$machine"
-            docker exec "$machine" bash -c 'for file in /var/log/torsade-*.log /var/log/nginx/error.log /var/log/php8.4-fpm.log /var/log/torsade/*.log; do [ -f "$file" ] && { echo "== $file"; tail -n 80 "$file"; }; done; journalctl --no-pager -n 150 -u nginx -u php8.4-fpm -u mariadb; journalctl --no-pager -n 50 -t torsade-backup -t torsade-restore'
+            docker exec "$machine" bash -c 'for file in /var/log/torsade-*.log /var/log/nginx/error.log /var/log/php8.4-fpm.log /var/log/torsade/*.log; do [ -f "$file" ] && { echo "== $file"; tail -n 80 "$file"; }; done; journalctl --no-pager -n 150 -u nginx -u php8.4-fpm -u mariadb; journalctl --no-pager -n 50 -t torsade-backup -t torsade-restore; journalctl --no-pager -n 100 -u torsade-backup -u torsade-purge-activity -u torsade-purge-health-cache'
             echo "::endgroup::"
           done
 

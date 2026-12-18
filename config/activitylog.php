@@ -3,6 +3,8 @@
 // torsade/config/activitylog.php
 
 use App\Models\Activity;
+use App\Support\ActivityLogRetention;
+use Illuminate\Support\Env;
 use Spatie\Activitylog\Actions\CleanActivityLogAction;
 use Spatie\Activitylog\Actions\LogActivityAction;
 
@@ -15,10 +17,16 @@ return [
     'enabled' => true,
 
     /*
-    | Only used by the package's "activitylog:clean" command, which Torsade
-    | does not schedule: there is no automatic purge.
+    | Days the entries are kept: 365 when the variable is missing or empty,
+    | null when it is not a whole number from 180 to 1095. A daily timer
+    | runs "torsade:purge-activity", which then deletes nothing and fails.
+    | The command of the package, "activitylog:clean", is not scheduled:
+    | without its --days option, it follows the same period, and refuses to
+    | run when there is none. The value is read as it is written: env() would
+    | turn the word "null" into no value, thus into 365 days, for someone who
+    | means that nothing is to be deleted.
     */
-    'clean_after_days' => 365,
+    'clean_after_days' => ActivityLogRetention::parse(Env::getRepository()->get(ActivityLogRetention::VARIABLE)),
 
     'default_log_name' => 'default',
 

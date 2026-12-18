@@ -15,12 +15,13 @@ sudo torsade-update torsade-0.16.1.tar.gz
 La commande :
 
 1. vérifie l'empreinte de l'archive dans le fichier `SHA256SUMS` qui est à côté d'elle (ou celui que donne `--checksums`) et refuse une archive dont l'empreinte ne correspond pas ; sans ce fichier, elle refuse aussi, sauf avec l'option `--without-checksum`, déconseillée ;
-2. refuse une version égale ou plus ancienne que la version installée ;
+2. refuse une version égale ou plus ancienne que la version installée, et une [durée de conservation du journal](exploitation.md#durée-de-conservation-du-journal-dactivité) qui n'est pas valide ;
 3. passe la main au script de mise à jour de la nouvelle version, qui :
     - met l'application en maintenance, puis lance une sauvegarde et attend qu'elle réussisse : rien n'est écrit entre la sauvegarde et la mise à jour ;
     - installe la nouvelle version dans `/opt/torsade/releases/X.Y.Z`, la relie à la configuration et aux données, lance ses migrations et met ses caches à jour ;
     - en fait la version en service d'un coup, en basculant le lien `/opt/torsade/current` ;
     - réécrit les fichiers que gère Torsade (commandes de `/usr/local/sbin`, site Nginx, pool PHP-FPM, unités systemd), jamais ceux de l'administrateur : `/etc/torsade/torsade.env`, `/etc/torsade/nginx-local.conf`, `/etc/torsade/backup.conf` ;
+    - active les minuteries que la nouvelle version apporte ; une minuterie déjà là et que vous aviez désactivée le reste ;
     - recharge PHP-FPM et Nginx, sort de la maintenance, vérifie `/up` et `torsade:check` ;
     - garde les trois dernières versions dans `/opt/torsade/releases` et efface les plus anciennes.
 

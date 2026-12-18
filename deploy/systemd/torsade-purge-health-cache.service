@@ -12,4 +12,46 @@ User=torsade
 Group=torsade
 UMask=0027
 WorkingDirectory=/opt/torsade/current
-ExecStart=/usr/bin/php8.4 artisan torsade:purge-health-cache --no-interaction
+# Without the compiler of regular expressions, which writes code in memory
+# then runs it: the confinement below refuses that.
+ExecStart=/usr/bin/php8.4 -d pcre.jit=0 artisan torsade:purge-health-cache --no-interaction
+
+# Confinement.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+
+# Files: everything is read-only, but the cache it purges, which only exists
+# once the health check has been called, and the logs of the application.
+ProtectSystem=strict
+ReadWritePaths=-/var/lib/torsade/framework/cache/health /var/log/torsade
+ProtectHome=yes
+PrivateTmp=yes
+PrivateMounts=yes
+
+# The kernel, the devices and the other processes.
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProcSubset=pid
+
+# No network: the service only reads and deletes files.
+PrivateNetwork=yes
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX
+
+# What the processes may ask the kernel. A call refused is an error for
+# the program, which tells it.
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM

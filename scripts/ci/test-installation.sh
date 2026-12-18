@@ -108,6 +108,56 @@ sql() {
     mariadb --batch --skip-column-names torsade -e "$1"
 }
 
+# Whether a timer is turned on, now and at the next start of the machine.
+timer_on() {
+    systemctl is-enabled --quiet "$1" && systemctl is-active --quiet "$1"
+}
+
+# The service the timer starts each night, on an entry a day older than the
+# retention period, in days, and one a day younger.
+check_activity_purge() {
+    local days="$1"
+    sql "INSERT INTO activity_log (description, event, created_at, updated_at) VALUES
+        ('ci-old', 'console.command', NOW() - INTERVAL $((days + 1)) DAY, NOW()),
+        ('ci-recent', 'console.command', NOW() - INTERVAL $((days - 1)) DAY, NOW())"
+    check "the purge of the activity log runs" systemctl start torsade-purge-activity.service
+    check "it deletes the entry older than $days days" \
+        test "$(sql "SELECT COUNT(*) FROM activity_log WHERE description = 'ci-old'")" = 0
+    check "it keeps the other one" test "$(sql "SELECT COUNT(*) FROM activity_log WHERE description = 'ci-recent'")" = 1
+    check "it writes what it deleted, without author nor address" test "$(sql "SELECT COUNT(*) FROM activity_log
+        WHERE event = 'activity_log.purged' AND causer_id IS NULL AND JSON_VALUE(properties, '\$.ip') IS NULL
+        AND JSON_VALUE(properties, '\$.deleted_count') = 1 AND JSON_VALUE(properties, '\$.retention_days') = $days")" = 1
+    sql "DELETE FROM activity_log WHERE description LIKE 'ci-%' OR event = 'activity_log.purged'"
+}
+
+# The service the timer starts each night, on an entry of the cache of the
+# health check that expired two minutes ago.
+check_health_purge() {
+    local folder=/var/lib/torsade/framework/cache/health/ci
+    runuser -u torsade -- mkdir -p -m 0750 "$folder"
+    printf '%si:1;' "$(($(date +%s) - 120))" | runuser -u torsade -- tee "$folder/expired" > /dev/null
+    check "the purge of the cache of the health check runs" systemctl start torsade-purge-health-cache.service
+    check "it deletes the entry that expired" test ! -e "$folder/expired"
+    rmdir "$folder"
+}
+
+# The confinement of the services the timers start: how exposed systemd finds
+# each one, from 0 to 10 (in tenths below), and nothing refused to them since
+# the machine started, which a script might have passed over in silence.
+check_confinement() {
+    local service limit
+    for service in torsade-backup torsade-purge-activity torsade-purge-health-cache; do
+        limit=10
+        if [ "$service" = torsade-backup ]; then
+            limit=15
+        fi
+        check "$service.service is confined" systemd-analyze security --no-pager --threshold="$limit" "$service.service"
+        journalctl --no-pager --unit "$service.service" > "$state/service.txt"
+        check_not "nothing was refused to $service.service" \
+            grep -iE 'not permitted|permission denied|read-only file system|not supported by protocol|allocation of JIT' "$state/service.txt"
+    done
+}
+
 current_version() {
     tr -d '[:space:]' < /opt/torsade/current/VERSION
 }
@@ -373,9 +423,17 @@ scenario_files() {
     check "the journals of the services read" journalctl -u nginx -u php8.4-fpm -u mariadb --since today
     check "the logs of the application list" ls -l /var/log/torsade
     systemctl list-timers 'torsade-*' | tee "$state/timers"
-    check "the backup timer is listed" grep -q torsade-backup.timer "$state/timers"
-    check "the purge timer is listed" grep -q torsade-purge-health-cache.timer "$state/timers"
-    check "the purge runs" systemctl start torsade-purge-health-cache.service
+    local timer
+    for timer in torsade-backup torsade-purge-activity torsade-purge-health-cache; do
+        check "$timer.timer is listed" grep -q "$timer.timer" "$state/timers"
+        check "$timer.timer is turned on" timer_on "$timer.timer"
+    done
+    check_health_purge
+    check "the retention period of the activity log is written" \
+        grep -qx 'ACTIVITY_LOG_RETENTION_DAYS=365' /etc/torsade/torsade.env
+    check_activity_purge 365
+    check "the service of the daily backup runs" systemctl start torsade-backup.service
+    check_confinement
     check_not "no cron job of Torsade" grep -rqs torsade /etc/cron.d /var/spool/cron
     check_not "no automatic update without the option" test -e /etc/apt/apt.conf.d/52torsade-security-updates
 
@@ -456,6 +514,32 @@ scenario_check() {
         test -z "$(find /opt/torsade/current/bootstrap/cache -type f ! -perm 0640 -print -quit)"
     check "/up answers OK" test "$(health)" = 200
 
+    # The retention period of the activity log: one that is not valid is
+    # told, and deletes nothing.
+    sed -i 's/^ACTIVITY_LOG_RETENTION_DAYS=.*/ACTIVITY_LOG_RETENTION_DAYS=90/' /etc/torsade/torsade.env
+    runuser -u torsade -- bash -c 'umask 0027 && php8.4 artisan optimize'
+    runuser -u torsade -- find bootstrap/cache -type f -exec chmod 0640 {} +
+    systemctl reload php8.4-fpm
+    if runuser -u torsade -- php8.4 artisan torsade:check > "$state/check.txt" 2>&1; then
+        fail "torsade:check fails with a retention period of 90 days"
+    else
+        pass "torsade:check fails with a retention period of 90 days"
+    fi
+    cat "$state/check.txt"
+    check "and says what to correct" grep -q "Mettez dans ACTIVITY_LOG_RETENTION_DAYS" "$state/check.txt"
+    sql "INSERT INTO activity_log (description, created_at, updated_at) VALUES ('ci-old', NOW() - INTERVAL 2000 DAY, NOW())"
+    check_not "the purge fails" systemctl start torsade-purge-activity.service
+    check "and deletes nothing" test "$(sql "SELECT COUNT(*) FROM activity_log WHERE description = 'ci-old'")" = 1
+    sql "DELETE FROM activity_log WHERE description = 'ci-old'"
+
+    # Then another one, which stays for the backup.
+    sed -i 's/^ACTIVITY_LOG_RETENTION_DAYS=.*/ACTIVITY_LOG_RETENTION_DAYS=400/' /etc/torsade/torsade.env
+    runuser -u torsade -- bash -c 'umask 0027 && php8.4 artisan optimize'
+    runuser -u torsade -- find bootstrap/cache -type f -exec chmod 0640 {} +
+    systemctl reload php8.4-fpm
+    check "torsade:check passes with a retention period of 400 days" runuser -u torsade -- php8.4 artisan torsade:check
+    check_activity_purge 400
+
     # Maintenance.
     runuser -u torsade -- php8.4 artisan down
     check "in maintenance, /up answers 503" test "$(health)" = 503
@@ -508,8 +592,43 @@ scenario_backup() {
     journalctl -t torsade-backup | tee "$state/journal.txt"
     check "the journal of the system tells the backup" grep -q 'Sauvegarde réussie' "$state/journal.txt"
 
-    local backup
+    # Confined, it makes the same backup as the command run by hand.
+    local backup nightly
+    nightly="$(find /var/backups/torsade -mindepth 1 -maxdepth 1 -type d | sort | tail -n 1)"
+    sleep 1
     backup="$(torsade-backup)"
+    if (cd "$nightly" && sha256sum --check --strict SHA256SUMS); then
+        pass "the backup of the service is whole"
+    else
+        fail "the backup of the service is whole"
+    fi
+    check "with the settings of the command" cmp "$nightly/configuration.env" "$backup/configuration.env"
+    check "and the same machine and version" \
+        cmp <(grep -v '^DATE=' "$nightly/backup.info") <(grep -v '^DATE=' "$backup/backup.info")
+    check "and the same owner and mode" \
+        test "$(mode_of "$nightly") $(mode_of "$nightly/database.sql.gz")" = "$(mode_of "$backup") $(mode_of "$backup/database.sql.gz")"
+
+    # The folder of the backups removed by mistake: the service makes it
+    # again.
+    mv /var/backups/torsade "$state/backups"
+    check "the service makes the folder of the backups again" systemctl start torsade-backup.service
+    check "closed to the others" test "$(mode_of /var/backups/torsade)" = "700 root:root"
+    rm -rf /var/backups/torsade
+    mv "$state/backups" /var/backups/torsade
+
+    # Files whose owner was changed by hand: an old backup put back through
+    # another account is deleted in its time, and the configuration still
+    # goes in the backup.
+    local old=/var/backups/torsade/20200101T000000Z
+    install -d -m 0700 -o nobody -g nogroup "$old"
+    install -m 0600 -o nobody -g nogroup /dev/null "$old/database.sql.gz"
+    touch -d 2020-01-01 "$old"
+    chown torsade:torsade /etc/torsade/torsade.env
+    check "the service runs whoever owns the old backups and the configuration" systemctl start torsade-backup.service
+    chown root:torsade /etc/torsade/torsade.env
+    check "it deletes the old backup" test ! -e "$old"
+    nightly="$(find /var/backups/torsade -mindepth 1 -maxdepth 1 -type d | sort | tail -n 1)"
+    check "its backup holds the settings" cmp "$nightly/configuration.env" "$backup/configuration.env"
     echo "$backup" > "$state/backup-path"
     ls -l "$backup"
     check "the backup is a directory of root" test "$(mode_of "$backup")" = "700 root:root"
@@ -601,6 +720,16 @@ EOF
 
 scenario_update() {
     local step target update before
+
+    # As an installation of a version that did not purge the activity log:
+    # neither its timer nor its setting.
+    systemctl disable --now torsade-purge-activity.timer
+    rm /etc/systemd/system/torsade-purge-activity.timer /etc/systemd/system/torsade-purge-activity.service
+    systemctl daemon-reload
+    sed -i '/ACTIVITY_LOG_RETENTION_DAYS/d' /etc/torsade/torsade.env
+    # And a timer its administrator turned off.
+    systemctl disable --now torsade-purge-health-cache.timer
+
     for step in 1 2 3; do
         target="$(next_version "$version" "$step")"
         update="$(make_archive "$target" add_probe_migration)"
@@ -615,8 +744,22 @@ scenario_update() {
         check "the data stay" test "$(data_digest)" = "$(cat "$state/data")"
         check "/up answers OK" test "$(health)" = 200
         check "torsade:check passes" artisan torsade:check
+        check "the timer of the purge of the activity log is turned on" timer_on torsade-purge-activity.timer
+        check "the timer of the backup stays on" timer_on torsade-backup.timer
+        check_not "the timer turned off stays off" timer_on torsade-purge-health-cache.timer
     done
     ls /opt/torsade/releases
+    systemctl enable --now torsade-purge-health-cache.timer
+
+    # Each service the timers start, as the updates wrote it; the retention
+    # period is the default one, the setting being missing.
+    check_not "the update leaves the configuration as it is" grep -q ACTIVITY_LOG_RETENTION_DAYS /etc/torsade/torsade.env
+    check_activity_purge 365
+    check_health_purge
+    before="$(backups_count)"
+    check "the service of the daily backup runs" systemctl start torsade-backup.service
+    check "and makes a backup" test "$(backups_count)" -gt "$before"
+    check_confinement
     check "three versions at most" test "$(find /opt/torsade/releases -mindepth 1 -maxdepth 1 -type d | wc -l)" -le 3
     check "the migration of the updates ran" test "$(sql "SHOW TABLES LIKE 'update_probes'")" = update_probes
     current_version > "$state/version"
@@ -678,6 +821,23 @@ scenario_update_failures() {
         pass "an archive with a wrong digest is refused"
     fi
     cat "$state/update.txt"
+    check "nothing changed" test "$(current_version)" = "$served" -a ! -e "/opt/torsade/releases/$target"
+    check "no backup was made" test "$(backups_count)" = "$before"
+    check "not in maintenance" test "$(health)" = 200
+
+    # A setting torsade:check would refuse at the end: told before anything
+    # changes.
+    update="$(make_archive "$target")"
+    cp -p /etc/torsade/torsade.env "$state/torsade.env"
+    echo 'ACTIVITY_LOG_RETENTION_DAYS=3650' >> /etc/torsade/torsade.env
+    if torsade-update "$update" > "$state/update.txt" 2>&1; then
+        fail "an update with a retention period that is not valid is refused"
+    else
+        pass "an update with a retention period that is not valid is refused"
+    fi
+    cp -p "$state/torsade.env" /etc/torsade/torsade.env
+    cat "$state/update.txt"
+    check "because of the setting" grep -q "ACTIVITY_LOG_RETENTION_DAYS doit être" "$state/update.txt"
     check "nothing changed" test "$(current_version)" = "$served" -a ! -e "/opt/torsade/releases/$target"
     check "no backup was made" test "$(backups_count)" = "$before"
     check "not in maintenance" test "$(health)" = 200
@@ -746,7 +906,9 @@ scenario_update_failures() {
     check "the data stay" test "$(data_digest)" = "$(cat "$state/data")"
     check "the restoration removes the mark of the failure" test ! -e /etc/torsade/update-failed
 
-    # After the switch: maintenance, and the command that goes back.
+    # After the switch: maintenance, and the command that goes back, here to
+    # a version that did not purge the activity log.
+    rm "/opt/torsade/releases/$served/deploy/systemd/"torsade-purge-activity.*
     target="$(next_version "$served" 2)"
     update="$(make_archive "$target" break_entry_point)"
     if torsade-update "$update" > "$state/update.txt" 2>&1; then
@@ -769,6 +931,9 @@ scenario_update_failures() {
     fi
     check "the previous version is served" test "$(current_version)" = "$served" -a "$(health)" = 200
     check "going back removes the mark of the failure" test ! -e /etc/torsade/update-failed
+    check_not "the timer this version does not have is turned off" systemctl is-active --quiet torsade-purge-activity.timer
+    check "and taken away with its service" test -z "$(find /etc/systemd/system -name 'torsade-purge-activity.*' -print -quit)"
+    check "the timer of the backup stays on" timer_on torsade-backup.timer
     check "the data stay" test "$(data_digest)" = "$(cat "$state/data")"
     check "torsade:check passes" artisan torsade:check
 
@@ -1005,6 +1170,8 @@ scenario_rebuild() {
         cmp -s /root/machine-1/app-key <(grep '^APP_KEY=' /etc/torsade/torsade.env | sha256sum)
     check "the address stays that of this machine" test "$(grep '^APP_URL=' /etc/torsade/torsade.env)" = "$app_url"
     check "HSTS stays on" grep -qx 'HSTS_ENABLED=true' /etc/torsade/torsade.env
+    check "the retention period of the activity log is that of the first machine" \
+        grep -qx 'ACTIVITY_LOG_RETENTION_DAYS=400' /etc/torsade/torsade.env
     check "/up answers OK" test "$(health)" = 200
     check "torsade:check passes" artisan torsade:check
 
@@ -1012,6 +1179,22 @@ scenario_rebuild() {
     sign_in camille.martin@example.test "$(cat /root/machine-1/admin-password)"
     check "the administrator of the first machine signs in" \
         test "$(header Location "$state/headers")" = "https://$(host)/dashboard"
+
+    # A backup that keeps a retention period that is not valid: the one of
+    # this machine stays, where torsade:check would refuse the other.
+    local invalid="$backup-2"
+    cp -a "$backup" "$invalid"
+    sed -i 's/^ACTIVITY_LOG_RETENTION_DAYS=.*/ACTIVITY_LOG_RETENTION_DAYS=3650/' "$invalid/configuration.env"
+    (cd "$invalid" && sha256sum database.sql.gz backup.info configuration.env > SHA256SUMS)
+    if torsade-restore --configuration --yes "$invalid" > "$state/restore.txt" 2>&1; then
+        pass "a backup with a retention period that is not valid is restored"
+    else
+        fail "a backup with a retention period that is not valid is restored"
+    fi
+    cat "$state/restore.txt"
+    check "and says that it leaves it out" grep -q "durée de conservation du journal" "$state/restore.txt"
+    check "the retention period of this machine stays" \
+        grep -qx 'ACTIVITY_LOG_RETENTION_DAYS=400' /etc/torsade/torsade.env
     finish
 }
 
