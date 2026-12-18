@@ -130,13 +130,28 @@ check_activity_purge() {
     sql "DELETE FROM activity_log WHERE description LIKE 'ci-%' OR event = 'activity_log.purged'"
 }
 
+# The service the timer starts each night, on an entry of the cache of the
+# health check that expired two minutes ago.
+check_health_purge() {
+    local folder=/var/lib/torsade/framework/cache/health/ci
+    runuser -u torsade -- mkdir -p -m 0750 "$folder"
+    printf '%si:1;' "$(($(date +%s) - 120))" | runuser -u torsade -- tee "$folder/expired" > /dev/null
+    check "the purge of the cache of the health check runs" systemctl start torsade-purge-health-cache.service
+    check "it deletes the entry that expired" test ! -e "$folder/expired"
+    rmdir "$folder"
+}
+
 # The confinement of the services the timers start: how exposed systemd finds
-# each one, from 0 to 10, never over 1, and nothing refused to them since
+# each one, from 0 to 10 (in tenths below), and nothing refused to them since
 # the machine started, which a script might have passed over in silence.
 check_confinement() {
-    local service
+    local service limit
     for service in torsade-backup torsade-purge-activity torsade-purge-health-cache; do
-        check "$service.service is confined" systemd-analyze security --no-pager --threshold=10 "$service.service"
+        limit=10
+        if [ "$service" = torsade-backup ]; then
+            limit=15
+        fi
+        check "$service.service is confined" systemd-analyze security --no-pager --threshold="$limit" "$service.service"
         journalctl --no-pager --unit "$service.service" > "$state/service.txt"
         check_not "nothing was refused to $service.service" \
             grep -iE 'not permitted|permission denied|read-only file system|not supported by protocol|allocation of JIT' "$state/service.txt"
@@ -413,7 +428,7 @@ scenario_files() {
         check "$timer.timer is listed" grep -q "$timer.timer" "$state/timers"
         check "$timer.timer is turned on" timer_on "$timer.timer"
     done
-    check "the purge of the cache of the health check runs" systemctl start torsade-purge-health-cache.service
+    check_health_purge
     check "the retention period of the activity log is written" \
         grep -qx 'ACTIVITY_LOG_RETENTION_DAYS=365' /etc/torsade/torsade.env
     check_activity_purge 365
@@ -600,6 +615,20 @@ scenario_backup() {
     check "closed to the others" test "$(mode_of /var/backups/torsade)" = "700 root:root"
     rm -rf /var/backups/torsade
     mv "$state/backups" /var/backups/torsade
+
+    # Files whose owner was changed by hand: an old backup put back through
+    # another account is deleted in its time, and the configuration still
+    # goes in the backup.
+    local old=/var/backups/torsade/20200101T000000Z
+    install -d -m 0700 -o nobody -g nogroup "$old"
+    install -m 0600 -o nobody -g nogroup /dev/null "$old/database.sql.gz"
+    touch -d 2020-01-01 "$old"
+    chown torsade:torsade /etc/torsade/torsade.env
+    check "the service runs whoever owns the old backups and the configuration" systemctl start torsade-backup.service
+    chown root:torsade /etc/torsade/torsade.env
+    check "it deletes the old backup" test ! -e "$old"
+    nightly="$(find /var/backups/torsade -mindepth 1 -maxdepth 1 -type d | sort | tail -n 1)"
+    check "its backup holds the settings" cmp "$nightly/configuration.env" "$backup/configuration.env"
     echo "$backup" > "$state/backup-path"
     ls -l "$backup"
     check "the backup is a directory of root" test "$(mode_of "$backup")" = "700 root:root"
@@ -726,7 +755,7 @@ scenario_update() {
     # period is the default one, the setting being missing.
     check_not "the update leaves the configuration as it is" grep -q ACTIVITY_LOG_RETENTION_DAYS /etc/torsade/torsade.env
     check_activity_purge 365
-    check "the purge of the cache of the health check runs" systemctl start torsade-purge-health-cache.service
+    check_health_purge
     before="$(backups_count)"
     check "the service of the daily backup runs" systemctl start torsade-backup.service
     check "and makes a backup" test "$(backups_count)" -gt "$before"

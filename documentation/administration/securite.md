@@ -23,10 +23,10 @@ Les références entre parenthèses renvoient aux guides de l'ANSSI :
 
 ### Confinement des services de Torsade
 
-Les trois services que lancent les [minuteries](exploitation.md#minuteries), `torsade-backup` (en root), `torsade-purge-activity` et `torsade-purge-health-cache` (sous le compte `torsade`), sont confinés par systemd. Si l'un d'eux était détourné, il ne pourrait atteindre que ce dont il a besoin :
+Les trois services que lancent les [minuteries](exploitation.md#minuteries), `torsade-backup` (en root), `torsade-purge-activity` et `torsade-purge-health-cache` (sous le compte `torsade`), sont confinés par systemd. Si l'un d'eux était détourné, il ne pourrait modifier que ce qu'il écrit d'ordinaire, et rien envoyer hors de la machine :
 
-- **privilèges** : aucune capacité du noyau, même pour la sauvegarde en root, et aucun moyen d'en obtenir (`NoNewPrivileges`, `CapabilityBoundingSet` vide, pas de fichier `setuid`) ;
-- **fichiers** : tout le système est en lecture seule, sauf ce que le service écrit : les sauvegardes et les verrous de `/run/torsade` pour l'un, les journaux de l'application pour les deux autres, et le cache du point de contrôle pour celui qui le purge. Les dossiers personnels sont invisibles, les dossiers temporaires privés ;
+- **privilèges** : aucun des pouvoirs de root pour les deux purges ; un seul pour la sauvegarde, celui de lire et de supprimer un fichier quel que soit son propriétaire (`CAP_DAC_OVERRIDE`) ; aucun moyen d'en obtenir d'autres (`NoNewPrivileges`, pas de fichier `setuid`) ;
+- **fichiers** : tout le système est en lecture seule, sauf ce que le service écrit : les sauvegardes et les verrous de `/run/torsade` pour l'un, les journaux de l'application pour les deux autres, et le cache du point de contrôle pour celui qui le purge. Les dossiers personnels sont invisibles, les dossiers temporaires privés. La sauvegarde, qui tourne en root, peut encore lire les autres fichiers de la machine ;
 - **réseau** : aucun. MariaDB et le journal du système sont atteints par leurs sockets, qui sont des fichiers ;
 - **noyau et matériel** : ni périphériques, ni réglages du noyau, ni modules, ni horloge, ni espaces de noms ; les processus des autres comptes sont invisibles ; seuls les appels système d'un service ordinaire sont permis, et aucune zone de mémoire ne peut être à la fois modifiée et exécutée.
 

@@ -11,21 +11,23 @@ Wants=mariadb.service
 [Service]
 Type=oneshot
 UMask=0077
-# The folder of the backups must exist for the service to be allowed to
-# write there: made again, without the confinement below, if it is gone.
+# The folder of the backups, made again if it is gone: this command runs
+# without the confinement below.
 ExecStartPre=+/usr/bin/install -d -m 0700 -o root -g root /var/backups/torsade
 ExecStart=/usr/local/sbin/torsade-backup
 
-# Confinement. The script runs as root, to read the configuration and to
-# reach MariaDB by its socket, but without any of the privileges of root
-# over the machine.
+# Confinement. The script runs as root, to reach MariaDB by its socket, but
+# keeps one privilege of root only: to read the configuration and to delete
+# the old backups whoever owns them. Without it, a file whose owner was
+# changed by hand would be left out of the backup, or kept for ever.
 NoNewPrivileges=yes
-CapabilityBoundingSet=
+CapabilityBoundingSet=CAP_DAC_OVERRIDE
 
 # Files: everything is read-only, but the backups and the folder of the
 # locks, shared with the commands of administration, thus never removed.
+# The "-" lets the command that makes the first one run when it is missing.
 ProtectSystem=strict
-ReadWritePaths=/var/backups/torsade
+ReadWritePaths=-/var/backups/torsade
 RuntimeDirectory=torsade
 RuntimeDirectoryMode=0700
 RuntimeDirectoryPreserve=yes

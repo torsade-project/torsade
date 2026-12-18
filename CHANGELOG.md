@@ -23,7 +23,7 @@ Upgrading from 0.21.1 runs no migration. It installs and turns on the timer that
 
 ### Security
 
-- The three services that the timers of Torsade start, `torsade-backup`, `torsade-purge-activity` and `torsade-purge-health-cache`, are confined by systemd: no capability and no new privilege, even for the backup, which runs as root; a read-only file system but for what each one writes; no network, devices, kernel settings nor home folders; private temporary folders; the system calls of an ordinary service only. An update rewrites these services. Those of Debian (PHP-FPM, Nginx, MariaDB) are not changed. `documentation/administration/securite.md` says what is restricted and how to see it, with `systemd-analyze security`.
+- The three services that the timers of Torsade start, `torsade-backup`, `torsade-purge-activity` and `torsade-purge-health-cache`, are confined by systemd: none of the privileges of root, but, for the backup, the one to read and delete files whoever owns them; a read-only file system but for what each one writes; no network, devices, kernel settings nor home folders; private temporary folders; the system calls of an ordinary service only. An update rewrites these services. Those of Debian (PHP-FPM, Nginx, MariaDB) are not changed. `documentation/administration/securite.md` says what is restricted and how to see it, with `systemd-analyze security`.
 
 ## [0.21.1] - 2026-12-17
 

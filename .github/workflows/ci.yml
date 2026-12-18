@@ -340,7 +340,7 @@ jobs:
         run: |
           for machine in torsade-1 torsade-2 torsade-3; do
             echo "::group::$machine"
-            docker exec "$machine" bash -c 'for file in /var/log/torsade-*.log /var/log/nginx/error.log /var/log/php8.4-fpm.log /var/log/torsade/*.log; do [ -f "$file" ] && { echo "== $file"; tail -n 80 "$file"; }; done; journalctl --no-pager -n 150 -u nginx -u php8.4-fpm -u mariadb; journalctl --no-pager -n 50 -t torsade-backup -t torsade-restore'
+            docker exec "$machine" bash -c 'for file in /var/log/torsade-*.log /var/log/nginx/error.log /var/log/php8.4-fpm.log /var/log/torsade/*.log; do [ -f "$file" ] && { echo "== $file"; tail -n 80 "$file"; }; done; journalctl --no-pager -n 150 -u nginx -u php8.4-fpm -u mariadb; journalctl --no-pager -n 50 -t torsade-backup -t torsade-restore; journalctl --no-pager -n 100 -u torsade-backup -u torsade-purge-activity -u torsade-purge-health-cache'
             echo "::endgroup::"
           done
 
