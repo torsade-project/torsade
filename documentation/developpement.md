@@ -14,7 +14,7 @@ La cible de production est Debian 13 avec PHP 8.4, MariaDB 11.8, Nginx et PHP-FP
 | PHP        | 8.4.1 ou plus récent, en ligne de commande et dans WampServer |
 | MariaDB    | 11.8                                                          |
 | Composer   | 2                                                             |
-| Node.js    | 22.18 ou plus récent, dans la branche 22                      |
+| Node.js    | 26                                                            |
 | npm        | fourni avec Node.js                                           |
 | Git        | 2.45.1 ou plus récent                                         |
 

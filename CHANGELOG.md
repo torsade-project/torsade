@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- For contributors: the development and the CI run on Node.js 26 (`^26.0.0`), which receives security fixes until the end of April 2029, instead of Node.js 22, which stops receiving them at the end of April 2027. A server still needs no Node.js.
+
 ## [0.21.1] - 2026-12-17
 
 Upgrading from 0.21.0 runs no migration and asks nothing of the administrator: the application does not change. The PHP dependencies are updated: the Symfony components move to their 8.2 branch, and the other packages affected by security advisories to a release of their major version that fixes them.
