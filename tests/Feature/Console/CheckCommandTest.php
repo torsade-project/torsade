@@ -62,6 +62,7 @@ class CheckCommandTest extends TestCase
             'session.secure' => true,
             'session.path' => '/',
             'session.domain' => null,
+            'activitylog.clean_after_days' => 365,
             'view.compiled' => $this->path('views'),
         ]);
 
@@ -166,6 +167,7 @@ class CheckCommandTest extends TestCase
             'APP_KEY est défini',
             'APP_URL est en HTTPS',
             'Le cookie de session est Secure, préfixé par __Host-, sur le chemin / et sans domaine',
+            'La durée de conservation du journal est valide',
             'La configuration est en cache',
             'Les routes sont en cache',
             'Les vues sont en cache',
@@ -194,6 +196,7 @@ class CheckCommandTest extends TestCase
             'url' => ['url', 'APP_URL est en HTTPS', "Mettez dans APP_URL l'adresse HTTPS"],
             'url without a host' => ['url without a host', 'APP_URL est en HTTPS', "Mettez dans APP_URL l'adresse HTTPS"],
             'cookie' => ['cookie', 'Le cookie de session est Secure, préfixé par __Host-, sur le chemin / et sans domaine', "Son nom ne commence pas par __Host-, il n'est pas Secure, son chemin n'est pas /, il a un domaine."],
+            'retention of the activity log' => ['retention of the activity log', 'La durée de conservation du journal est valide', 'Mettez dans ACTIVITY_LOG_RETENTION_DAYS, dans .env, un nombre entier de jours, de 180 à 1095, ou laissez-la vide pour 365'],
             'configuration cache' => ['configuration cache', 'La configuration est en cache', 'Lancez php artisan config:cache'],
             'routes cache' => ['routes cache', 'Les routes sont en cache', 'Lancez php artisan route:cache'],
             'views cache' => ['views cache', 'Les vues sont en cache', 'Lancez php artisan view:cache'],
@@ -235,6 +238,8 @@ class CheckCommandTest extends TestCase
             'url' => config(['app.url' => 'http://torsade.example.test']),
             'url without a host' => config(['app.url' => 'https://']),
             'cookie' => config(['session.cookie' => 'torsade-session', 'session.secure' => null, 'session.path' => '/torsade', 'session.domain' => 'example.test']),
+            // What the configuration holds for a value that is not valid.
+            'retention of the activity log' => config(['activitylog.clean_after_days' => null]),
             'configuration cache' => unlink($this->path('bootstrap/cache/config.php')),
             'routes cache' => unlink($this->path('bootstrap/cache/routes-v7.php')),
             // One view left out, as when a page opened compiled only its own.

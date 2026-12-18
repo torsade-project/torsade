@@ -108,6 +108,28 @@ sql() {
     mariadb --batch --skip-column-names torsade -e "$1"
 }
 
+# Whether a timer is turned on, now and at the next start of the machine.
+timer_on() {
+    systemctl is-enabled --quiet "$1" && systemctl is-active --quiet "$1"
+}
+
+# The service the timer starts each night, on an entry a day older than the
+# retention period, in days, and one a day younger.
+check_activity_purge() {
+    local days="$1"
+    sql "INSERT INTO activity_log (description, event, created_at, updated_at) VALUES
+        ('ci-old', 'console.command', NOW() - INTERVAL $((days + 1)) DAY, NOW()),
+        ('ci-recent', 'console.command', NOW() - INTERVAL $((days - 1)) DAY, NOW())"
+    check "the purge of the activity log runs" systemctl start torsade-purge-activity.service
+    check "it deletes the entry older than $days days" \
+        test "$(sql "SELECT COUNT(*) FROM activity_log WHERE description = 'ci-old'")" = 0
+    check "it keeps the other one" test "$(sql "SELECT COUNT(*) FROM activity_log WHERE description = 'ci-recent'")" = 1
+    check "it writes what it deleted, without author nor address" test "$(sql "SELECT COUNT(*) FROM activity_log
+        WHERE event = 'activity_log.purged' AND causer_id IS NULL AND JSON_VALUE(properties, '\$.ip') IS NULL
+        AND JSON_VALUE(properties, '\$.deleted_count') = 1 AND JSON_VALUE(properties, '\$.retention_days') = $days")" = 1
+    sql "DELETE FROM activity_log WHERE description LIKE 'ci-%' OR event = 'activity_log.purged'"
+}
+
 current_version() {
     tr -d '[:space:]' < /opt/torsade/current/VERSION
 }
@@ -373,9 +395,17 @@ scenario_files() {
     check "the journals of the services read" journalctl -u nginx -u php8.4-fpm -u mariadb --since today
     check "the logs of the application list" ls -l /var/log/torsade
     systemctl list-timers 'torsade-*' | tee "$state/timers"
-    check "the backup timer is listed" grep -q torsade-backup.timer "$state/timers"
-    check "the purge timer is listed" grep -q torsade-purge-health-cache.timer "$state/timers"
-    check "the purge runs" systemctl start torsade-purge-health-cache.service
+    local timer
+    for timer in torsade-backup torsade-purge-activity torsade-purge-health-cache; do
+        check "$timer.timer is listed" grep -q "$timer.timer" "$state/timers"
+        check "$timer.timer is turned on" timer_on "$timer.timer"
+    done
+    check "the purge of the cache of the health check runs" systemctl start torsade-purge-health-cache.service
+    check "the retention period of the activity log is written" \
+        grep -qx 'ACTIVITY_LOG_RETENTION_DAYS=365' /etc/torsade/torsade.env
+    check_activity_purge 365
+    check "the exposure of the services is measured" systemd-analyze security --no-pager \
+        torsade-backup.service torsade-purge-activity.service torsade-purge-health-cache.service
     check_not "no cron job of Torsade" grep -rqs torsade /etc/cron.d /var/spool/cron
     check_not "no automatic update without the option" test -e /etc/apt/apt.conf.d/52torsade-security-updates
 
@@ -455,6 +485,32 @@ scenario_check() {
     check "the files of the cache stay 0640" \
         test -z "$(find /opt/torsade/current/bootstrap/cache -type f ! -perm 0640 -print -quit)"
     check "/up answers OK" test "$(health)" = 200
+
+    # The retention period of the activity log: one that is not valid is
+    # told, and deletes nothing.
+    sed -i 's/^ACTIVITY_LOG_RETENTION_DAYS=.*/ACTIVITY_LOG_RETENTION_DAYS=90/' /etc/torsade/torsade.env
+    runuser -u torsade -- bash -c 'umask 0027 && php8.4 artisan optimize'
+    runuser -u torsade -- find bootstrap/cache -type f -exec chmod 0640 {} +
+    systemctl reload php8.4-fpm
+    if runuser -u torsade -- php8.4 artisan torsade:check > "$state/check.txt" 2>&1; then
+        fail "torsade:check fails with a retention period of 90 days"
+    else
+        pass "torsade:check fails with a retention period of 90 days"
+    fi
+    cat "$state/check.txt"
+    check "and says what to correct" grep -q "Mettez dans ACTIVITY_LOG_RETENTION_DAYS" "$state/check.txt"
+    sql "INSERT INTO activity_log (description, created_at, updated_at) VALUES ('ci-old', NOW() - INTERVAL 2000 DAY, NOW())"
+    check_not "the purge fails" systemctl start torsade-purge-activity.service
+    check "and deletes nothing" test "$(sql "SELECT COUNT(*) FROM activity_log WHERE description = 'ci-old'")" = 1
+    sql "DELETE FROM activity_log WHERE description = 'ci-old'"
+
+    # Then another one, which stays for the backup.
+    sed -i 's/^ACTIVITY_LOG_RETENTION_DAYS=.*/ACTIVITY_LOG_RETENTION_DAYS=400/' /etc/torsade/torsade.env
+    runuser -u torsade -- bash -c 'umask 0027 && php8.4 artisan optimize'
+    runuser -u torsade -- find bootstrap/cache -type f -exec chmod 0640 {} +
+    systemctl reload php8.4-fpm
+    check "torsade:check passes with a retention period of 400 days" runuser -u torsade -- php8.4 artisan torsade:check
+    check_activity_purge 400
 
     # Maintenance.
     runuser -u torsade -- php8.4 artisan down
@@ -601,6 +657,16 @@ EOF
 
 scenario_update() {
     local step target update before
+
+    # As an installation of a version that did not purge the activity log:
+    # neither its timer nor its setting.
+    systemctl disable --now torsade-purge-activity.timer
+    rm /etc/systemd/system/torsade-purge-activity.timer /etc/systemd/system/torsade-purge-activity.service
+    systemctl daemon-reload
+    sed -i '/ACTIVITY_LOG_RETENTION_DAYS/d' /etc/torsade/torsade.env
+    # And a timer its administrator turned off.
+    systemctl disable --now torsade-purge-health-cache.timer
+
     for step in 1 2 3; do
         target="$(next_version "$version" "$step")"
         update="$(make_archive "$target" add_probe_migration)"
@@ -615,8 +681,21 @@ scenario_update() {
         check "the data stay" test "$(data_digest)" = "$(cat "$state/data")"
         check "/up answers OK" test "$(health)" = 200
         check "torsade:check passes" artisan torsade:check
+        check "the timer of the purge of the activity log is turned on" timer_on torsade-purge-activity.timer
+        check "the timer of the backup stays on" timer_on torsade-backup.timer
+        check_not "the timer turned off stays off" timer_on torsade-purge-health-cache.timer
     done
     ls /opt/torsade/releases
+    systemctl enable --now torsade-purge-health-cache.timer
+
+    # Each service the timers start, as the updates wrote it; the retention
+    # period is the default one, the setting being missing.
+    check_not "the update leaves the configuration as it is" grep -q ACTIVITY_LOG_RETENTION_DAYS /etc/torsade/torsade.env
+    check_activity_purge 365
+    check "the purge of the cache of the health check runs" systemctl start torsade-purge-health-cache.service
+    before="$(backups_count)"
+    check "the service of the daily backup runs" systemctl start torsade-backup.service
+    check "and makes a backup" test "$(backups_count)" -gt "$before"
     check "three versions at most" test "$(find /opt/torsade/releases -mindepth 1 -maxdepth 1 -type d | wc -l)" -le 3
     check "the migration of the updates ran" test "$(sql "SHOW TABLES LIKE 'update_probes'")" = update_probes
     current_version > "$state/version"
@@ -746,7 +825,9 @@ scenario_update_failures() {
     check "the data stay" test "$(data_digest)" = "$(cat "$state/data")"
     check "the restoration removes the mark of the failure" test ! -e /etc/torsade/update-failed
 
-    # After the switch: maintenance, and the command that goes back.
+    # After the switch: maintenance, and the command that goes back, here to
+    # a version that did not purge the activity log.
+    rm "/opt/torsade/releases/$served/deploy/systemd/"torsade-purge-activity.*
     target="$(next_version "$served" 2)"
     update="$(make_archive "$target" break_entry_point)"
     if torsade-update "$update" > "$state/update.txt" 2>&1; then
@@ -769,6 +850,9 @@ scenario_update_failures() {
     fi
     check "the previous version is served" test "$(current_version)" = "$served" -a "$(health)" = 200
     check "going back removes the mark of the failure" test ! -e /etc/torsade/update-failed
+    check_not "the timer this version does not have is turned off" systemctl is-active --quiet torsade-purge-activity.timer
+    check "and taken away with its service" test -z "$(find /etc/systemd/system -name 'torsade-purge-activity.*' -print -quit)"
+    check "the timer of the backup stays on" timer_on torsade-backup.timer
     check "the data stay" test "$(data_digest)" = "$(cat "$state/data")"
     check "torsade:check passes" artisan torsade:check
 
@@ -1005,6 +1089,8 @@ scenario_rebuild() {
         cmp -s /root/machine-1/app-key <(grep '^APP_KEY=' /etc/torsade/torsade.env | sha256sum)
     check "the address stays that of this machine" test "$(grep '^APP_URL=' /etc/torsade/torsade.env)" = "$app_url"
     check "HSTS stays on" grep -qx 'HSTS_ENABLED=true' /etc/torsade/torsade.env
+    check "the retention period of the activity log is that of the first machine" \
+        grep -qx 'ACTIVITY_LOG_RETENTION_DAYS=400' /etc/torsade/torsade.env
     check "/up answers OK" test "$(health)" = 200
     check "torsade:check passes" artisan torsade:check
 

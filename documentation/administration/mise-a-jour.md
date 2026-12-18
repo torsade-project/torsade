@@ -21,6 +21,7 @@ La commande :
     - installe la nouvelle version dans `/opt/torsade/releases/X.Y.Z`, la relie à la configuration et aux données, lance ses migrations et met ses caches à jour ;
     - en fait la version en service d'un coup, en basculant le lien `/opt/torsade/current` ;
     - réécrit les fichiers que gère Torsade (commandes de `/usr/local/sbin`, site Nginx, pool PHP-FPM, unités systemd), jamais ceux de l'administrateur : `/etc/torsade/torsade.env`, `/etc/torsade/nginx-local.conf`, `/etc/torsade/backup.conf` ;
+    - active les minuteries que la nouvelle version apporte, sans toucher à celles qui étaient déjà là ;
     - recharge PHP-FPM et Nginx, sort de la maintenance, vérifie `/up` et `torsade:check` ;
     - garde les trois dernières versions dans `/opt/torsade/releases` et efface les plus anciennes.
 

@@ -262,6 +262,11 @@ final class ActivityPresenter
             };
         }
 
+        if ($event === ActivityEvent::ActivityLogPurged) {
+            $details[] = trans_choice(':count entry deleted|:count entries deleted', (int) $activity->getProperty('deleted_count'));
+            $details[] = trans_choice('Retention period: :count day|Retention period: :count days', (int) $activity->getProperty('retention_days'));
+        }
+
         return $details;
     }
 }

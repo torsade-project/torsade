@@ -39,6 +39,11 @@ test('an administrator sees the recent activity, after the other modules', async
 
     await activity.getByRole('link', { name: 'Ouvrir le journal' }).click();
     await expect(page).toHaveURL(/\/activity-log$/);
+    await expect(
+        page.getByText(
+            'Les entrées sont conservées 365 jours ; les plus anciennes sont supprimées chaque nuit.',
+        ),
+    ).toBeVisible();
 });
 
 test('a reader has no recent activity, nor the way to the log', async ({

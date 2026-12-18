@@ -77,7 +77,7 @@ Le script, dans l'ordre :
 6. écrit la configuration `/etc/torsade/torsade.env`, avec une clé d'application et des mots de passe tirés au hasard ;
 7. crée la base `torsade` et ses deux comptes : l'un pour l'application, qui lit et écrit les données, l'autre pour les migrations, réservé à l'installation, aux mises à jour et à la restauration ;
 8. lance les migrations, puis met la configuration, les routes et les vues en cache ;
-9. configure PHP-FPM et Nginx, puis les minuteries de la sauvegarde et de la purge du cache du point de contrôle ;
+9. configure PHP-FPM et Nginx, puis les minuteries de la sauvegarde, de la purge du journal d'activité et de celle du cache du point de contrôle ;
 10. crée le premier administrateur ;
 11. vérifie la configuration (`torsade:check`) et le point de contrôle `/up` en HTTPS, puis affiche un résumé.
 

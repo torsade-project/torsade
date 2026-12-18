@@ -10,6 +10,7 @@ use App\Services\AuditLogger;
 use App\Support\Actor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -202,6 +203,47 @@ class ActivityLogPageTest extends TestCase
 
         $this->assertSame('UTC', config('app.timezone'));
         $this->assertDatabaseHas('activity_log', ['created_at' => '2026-07-01 10:00:00']);
+    }
+
+    public function test_the_page_says_how_long_entries_are_kept(): void
+    {
+        config(['activitylog.clean_after_days' => 400]);
+
+        $this->actingAs($this->admin)
+            ->get(route('activity-log.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('retentionDays', 400));
+
+        // A setting that is not valid gives no period.
+        config(['activitylog.clean_after_days' => null]);
+
+        $this->actingAs($this->admin)
+            ->get(route('activity-log.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('retentionDays', null));
+    }
+
+    public function test_a_purge_is_shown_with_its_number_and_its_period_and_can_be_filtered(): void
+    {
+        $this->record(ActivityEvent::CommandExecuted, at: '2024-01-01 10:00:00');
+        $this->record(ActivityEvent::CommandExecuted, at: '2024-01-02 10:00:00');
+        app(AuditLogger::class)->purge(365, Actor::console());
+        $this->record(ActivityEvent::CommandExecuted);
+
+        $this->actingAs($this->admin)
+            ->get(route('activity-log.index', ['event' => 'activity_log.purged']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('entries.data', 1)
+                ->where('entries.data.0.event_label', 'Journal purgé')
+                ->where('entries.data.0.author.type', 'console')
+                ->where('entries.data.0.subject', null)
+                ->where('entries.data.0.ip', null)
+                ->where('entries.data.0.details', ['2 entrées supprimées', 'Durée de conservation : 365 jours'])
+                ->where('events', fn (Collection $events): bool => $events->contains(
+                    fn (array $event): bool => $event === ['value' => 'activity_log.purged', 'label' => 'Journal purgé'],
+                )),
+            );
     }
 
     public function test_the_activity_log_is_read_only(): void

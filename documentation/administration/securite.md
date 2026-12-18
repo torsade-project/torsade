@@ -37,6 +37,17 @@ Les références entre parenthèses renvoient aux guides de l'ANSSI :
 - **Tentatives de connexion** limitées par l'application et, en plus, par Nginx : dix par minute et par adresse, après une rafale de cinq, pour la connexion et la double authentification.
 - **Hôtes** : une requête qui ne vise pas exactement le nom de l'application (ou un nom de `TRUSTED_HOSTS`) reçoit une erreur sans détail.
 
+## Données personnelles du journal
+
+Le journal d'activité de l'application dit qui a fait quoi, et quand : il contient le nom et l'adresse e-mail des comptes, et l'adresse IP de chaque action faite depuis l'interface, connexions comprises. Ce sont des données personnelles.
+
+- **Accès** : seuls les administrateurs de Torsade lisent le journal. Personne ne peut modifier ni supprimer une entrée depuis l'application.
+- **Durée de conservation** : 365 jours, réglable de 180 à 1095 jours ; les entrées plus anciennes sont supprimées chaque nuit (voir [l'exploitation](exploitation.md#durée-de-conservation-du-journal-dactivité)). La CNIL recommande de conserver les données de journalisation de six mois à un an, et plus longtemps seulement dans des cas justifiés (délibération n° 2021-122 du 14 octobre 2021). Au-delà d'un an, il revient à votre organisation de justifier la durée qu'elle retient.
+- **Sauvegardes** : chaque sauvegarde contient le journal tel qu'il était ce jour-là. Une entrée supprimée reste donc dans les sauvegardes jusqu'à ce qu'elles soient effacées à leur tour, au bout de `KEEP_DAYS` jours, 14 par défaut (`/etc/torsade/backup.conf`). Les copies faites hors de la machine suivent la durée que vous leur donnez.
+- **Restauration** : restaurer une ancienne sauvegarde ramène les entrées qu'elle contient ; la purge de la nuit suivante supprime celles qui dépassent la durée.
+
+Les journaux de Nginx et du système contiennent aussi des adresses IP ; leur durée est celle que leur donne la configuration de Debian.
+
 ## HSTS
 
 HSTS demande au navigateur de ne plus ouvrir l'application qu'en HTTPS, avec un certificat valide, pendant un an (PA-009 R2). L'installation ne l'active que sur demande explicite, avec un certificat fourni et vérifié : à ses questions, la réponse suivie d'une confirmation ; sans question, l'option `--hsts`, qui vaut confirmation, après le même rappel des risques. Jamais avec un certificat autosigné, car le navigateur interdirait alors de passer outre son avertissement.

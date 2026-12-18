@@ -167,6 +167,8 @@ Dans le menu, ouvrez **Administration**, puis **Journal**. Les entrées s'affich
 
 Le journal est en lecture seule : aucune page de Torsade ne permet de modifier ou de supprimer une entrée. C'est ce qui en fait une trace fiable de qui a changé quoi.
 
+Les entrées sont conservées un an, sauf si l'administrateur du serveur a réglé une autre durée ; les plus anciennes sont supprimées chaque nuit. La page rappelle en haut la durée en vigueur. Sa valeur se change sur le serveur (voir [l'exploitation](../administration/exploitation.md#durée-de-conservation-du-journal-dactivité)).
+
 | Colonne            | Contenu                                                                                                                                             |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Date**           | Le moment de l'action.                                                                                                                              |
@@ -181,6 +183,8 @@ Le journal est en lecture seule : aucune page de Torsade ne permet de modifier o
 Sous un **Échec de connexion**, le journal donne la raison : **Mot de passe incorrect**, **Compte inconnu**, **Compte désactivé**, **Trop de tentatives** ou **Code de double authentification invalide**. La page de connexion, elle, ne dit jamais laquelle. Pour un compte inconnu, l'adresse saisie n'est pas gardée : ce pourrait être un mot de passe tapé dans le mauvais champ.
 
 Sous une **Commande console**, le journal donne le nom de la commande et son issue : **Réussie**, **Refusée** ou **Échec**.
+
+Sous un **Journal purgé**, le journal donne le nombre d'entrées supprimées et la durée de conservation appliquée. L'auteur en est la **Console**, sans adresse IP.
 
 ## Filtrer le journal
 
@@ -207,6 +211,7 @@ Chaque entrée dit qui a fait quoi, sur quel objet, quand, avec les valeurs avan
 - Authentification : connexion, échec de connexion avec sa raison, déconnexion, mot de passe modifié par l'utilisateur, mot de passe réinitialisé, double authentification activée ou désactivée par l'utilisateur. Chaque entrée porte l'adresse IP du poste.
 - Documentation réseau : chaque création, modification et suppression d'objet (sites, lieux, norme, VLAN, sous-réseaux, plages, adresses, équipements, ports, liaisons, panneaux, prises, cordons), ainsi que l'enregistrement de la disposition d'un schéma ou son retour à la disposition automatique.
 - Commandes : les commandes d'administration lancées sur le serveur, avec leur issue.
+- Conservation : chaque suppression d'entrées arrivées au terme de leur durée de conservation, en une seule entrée.
 
 ### Les créations en nombre
 

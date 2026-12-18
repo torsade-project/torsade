@@ -9,8 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Upgrading from 0.21.1 runs no migration. It installs and turns on the timer that deletes, each night, the entries of the activity log older than 365 days: the first night deletes every entry already past that age. To keep them longer, up to 1095 days, set `ACTIVITY_LOG_RETENTION_DAYS` in `/etc/torsade/torsade.env` **before** the update; the backup the update makes first still holds every entry.
+
+### Added
+
+- The entries of the activity log, sign-ins included, are kept for a limited time: 365 days by default. They hold names and IP addresses, which are personal data, and were kept forever. Each night, a new timer, `torsade-purge-activity.timer`, runs the new command `torsade:purge-activity`, which deletes the older ones; when it deletes any, the log receives one entry, "Journal purgé", with their number and the period applied. The page of the activity log says how long entries are kept.
+- The variable `ACTIVITY_LOG_RETENTION_DAYS` of `/etc/torsade/torsade.env` sets that period, from 180 to 1095 days. A new installation writes it at 365; an update does not touch the file, and a missing or empty variable stands for 365. With any other value the purge deletes nothing and fails, and `torsade:check` says what to correct. The variable is one of the settings a backup keeps and `torsade-restore --configuration` brings back.
+
 ### Changed
 
+- An update turns on the timers that its version brings, and leaves as they are those that were already there. `torsade-restore --release` takes away the timers that the version it goes back to does not have.
 - For contributors: the development and the CI run on Node.js 26 (`^26.0.0`), which receives security fixes until the end of April 2029, instead of Node.js 22, which stops receiving them at the end of April 2027. A server still needs no Node.js.
 
 ## [0.21.1] - 2026-12-17

@@ -108,7 +108,7 @@ Quelques objets partent toutefois avec l'objet qui les porte, parce qu'ils n'ont
 
 ## Le journal
 
-Toute création, modification ou suppression est inscrite au journal : qui l'a faite, quand, et les valeurs avant et après. Une modification qui ne change rien n'y laisse pas de trace. Le journal ne se modifie pas depuis l'application ; il se consulte depuis le menu **Journal**, réservé aux administrateurs.
+Toute création, modification ou suppression est inscrite au journal : qui l'a faite, quand, et les valeurs avant et après. Une modification qui ne change rien n'y laisse pas de trace. Les entrées sont conservées un an, sauf autre réglage du serveur, puis supprimées. Le journal ne se modifie pas depuis l'application ; il se consulte depuis le menu **Journal**, réservé aux administrateurs.
 
 Voir [comptes et journal](comptes-et-journal.md).
 

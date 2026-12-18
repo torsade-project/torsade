@@ -8,10 +8,13 @@ use App\Enums\ActivityEvent;
 use App\Support\Actor;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+use Spatie\Activitylog\Support\Config;
 
 /**
  * The single entry point for writing to the activity log: who did
- * what, to which object, with the values before and after.
+ * what, to which object, with the values before and after. Also the only
+ * way entries leave it: those older than the retention period.
  */
 final class AuditLogger
 {
@@ -59,6 +62,28 @@ final class AuditLogger
         ], fn (mixed $value): bool => $value !== null));
 
         $logger->log($event->value);
+    }
+
+    /**
+     * Deletes every entry written more than this number of days ago, and
+     * writes how many were in an entry of its own: both happen, or neither.
+     * An entry exactly that old is kept, and a purge that deletes nothing
+     * writes nothing.
+     */
+    public function purge(int $days, Actor $actor): int
+    {
+        return DB::transaction(function () use ($days, $actor): int {
+            $deleted = Config::cleanActivityLogAction()->execute($days);
+
+            if ($deleted > 0) {
+                $this->record(ActivityEvent::ActivityLogPurged, $actor, properties: [
+                    'deleted_count' => $deleted,
+                    'retention_days' => $days,
+                ]);
+            }
+
+            return $deleted;
+        });
     }
 
     /**

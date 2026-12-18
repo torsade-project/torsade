@@ -28,6 +28,8 @@ defineOptions({
 const props = defineProps<{
     entries: Paginated<ActivityEntry>;
     filters: ActivityFilters;
+    // Days an entry is kept; null when the setting is not valid.
+    retentionDays: number | null;
     users: { id: number; name: string; email: string }[];
     events: { value: string; label: string }[];
     errors: Partial<Record<keyof ActivityFilters, string>>;
@@ -58,14 +60,31 @@ const resetFilters = (): void => {
     <Head :title="$t('Activity log')" />
 
     <div class="flex flex-col gap-7">
-        <Heading
-            :title="$t('Activity log')"
-            :description="
-                $t(
-                    'Who changed what and when. Entries cannot be modified or deleted.',
-                )
-            "
-        />
+        <div class="flex flex-col gap-1">
+            <Heading
+                :title="$t('Activity log')"
+                :description="
+                    $t(
+                        'Who changed what and when. No one can modify or delete an entry.',
+                    )
+                "
+            />
+            <p
+                class="max-w-prose text-muted-foreground"
+                data-test="activity-retention"
+            >
+                {{
+                    retentionDays === null
+                        ? $t(
+                              'The retention period is not valid: old entries are no longer deleted. The command torsade:check says what to correct.',
+                          )
+                        : $tc(
+                              'Entries are kept for :count day; older ones are deleted each night.|Entries are kept for :count days; older ones are deleted each night.',
+                              retentionDays,
+                          )
+                }}
+            </p>
+        </div>
 
         <form
             class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5"

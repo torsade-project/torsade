@@ -1,0 +1,17 @@
+# torsade/deploy/systemd/torsade-purge-activity.timer
+#
+# MANAGED BY TORSADE: the installation writes this file and every update
+# rewrites it. After the daily backup, which thus still holds the entries
+# the purge deletes. A run missed while the machine was off happens at its
+# start.
+
+[Unit]
+Description=Purge quotidienne du journal d'activité de Torsade
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -58,6 +58,20 @@ class PluralFormsTest extends TestCase
                 'Page 1 sur 1 (1 entrée)',
                 'Page 1 sur 1 (2 entrées)',
             ],
+            'entries deleted by a purge of the activity log' => [
+                ':count entry older than :days days deleted from the activity log.|:count entries older than :days days deleted from the activity log.',
+                ['days' => 365],
+                '0 entrée de plus de 365 jours supprimée du journal.',
+                '1 entrée de plus de 365 jours supprimée du journal.',
+                '2 entrées de plus de 365 jours supprimées du journal.',
+            ],
+            'entries deleted, in the activity log' => [
+                ':count entry deleted|:count entries deleted',
+                [],
+                '0 entrée supprimée',
+                '1 entrée supprimée',
+                '2 entrées supprimées',
+            ],
             'addresses of an address plan' => [
                 'Address plan of :cidr: :count address.|Address plan of :cidr: :count addresses.',
                 ['cidr' => '10.0.0.0/31'],

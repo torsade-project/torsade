@@ -403,6 +403,10 @@ LOG_LEVEL=info
 LOG_DAILY_DAYS=14
 LOG_DEPRECATIONS_CHANNEL=null
 
+# Days the entries of the activity log are kept, older ones being deleted
+# each night: a whole number from 180 to 1095, or empty for 365.
+ACTIVITY_LOG_RETENTION_DAYS=365
+
 DB_CONNECTION=mariadb
 DB_HOST=localhost
 DB_SOCKET=$TORSADE_DB_SOCKET
@@ -534,7 +538,7 @@ run systemctl restart nginx
 
 step "Tâches planifiées"
 
-run systemctl enable --now torsade-backup.timer torsade-purge-health-cache.timer
+run systemctl enable --now torsade-backup.timer torsade-purge-activity.timer torsade-purge-health-cache.timer
 
 if [ "$security_updates" = yes ]; then
     step "Mises à jour de sécurité automatiques"
