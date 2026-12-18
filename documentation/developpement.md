@@ -218,6 +218,21 @@ Les scripts shell, ceux de `scripts/` comme ceux de `deploy/`, passent `shellche
 
 La CI construit et vérifie l'archive à chaque push, puis l'installe sur Debian 13, dans des conteneurs qui démarrent systemd comme une machine (`scripts/ci/test-installation.sh`) : installation et reprise, HTTPS, en-têtes, droits des fichiers, première connexion, `torsade:check`, sauvegarde et restauration, mises à jour et leurs échecs, certificat d'une autorité avec HSTS, reconstruction sur une machine neuve. Ces essais demandent Docker et ne tournent que dans la CI.
 
+### Images de la CI
+
+La CI télécharge deux images, celle de MariaDB 11.8 pour les tests (`.github/workflows/ci.yml`) et celle de Debian 13 pour les machines du test d'installation (`scripts/ci/debian/Dockerfile`). Ce sont les images officielles de Docker, prises sur leur miroir d'Amazon ECR Public (`public.ecr.aws/docker/library/…`) : Docker Hub refuse par moments les téléchargements anonymes des machines de GitHub, que beaucoup de projets partagent.
+
+Chacune est épinglée par l'empreinte de son tag, la même sur le miroir et sur Docker Hub : la CI ne change pas d'image sans un commit. Pour rafraîchir une empreinte, la lire aux deux endroits, vérifier qu'elles sont identiques, puis la reporter avec la date du jour dans le fichier et son commentaire :
+
+```bash
+docker buildx imagetools inspect public.ecr.aws/docker/library/mariadb:11.8
+docker buildx imagetools inspect docker.io/library/mariadb:11.8
+docker buildx imagetools inspect public.ecr.aws/docker/library/debian:trixie
+docker buildx imagetools inspect docker.io/library/debian:trixie
+```
+
+L'empreinte à reporter est celle de la ligne `Digest` en tête de la réponse, celle de la liste qui couvre toutes les architectures, et non celle d'une seule.
+
 ## Documentation
 
 La documentation est écrite en Markdown, en français, dans `documentation/` ; son sommaire est [documentation/README.md](README.md). Elle se lit sur GitHub comme hors ligne.
