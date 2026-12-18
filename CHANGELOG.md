@@ -21,6 +21,10 @@ Upgrading from 0.21.1 runs no migration. It installs and turns on the timer that
 - An update turns on the timers that its version brings, and leaves as they are those that were already there. `torsade-restore --release` takes away the timers that the version it goes back to does not have.
 - For contributors: the development and the CI run on Node.js 26 (`^26.0.0`), which receives security fixes until the end of April 2029, instead of Node.js 22, which stops receiving them at the end of April 2027. A server still needs no Node.js.
 
+### Security
+
+- The three services that the timers of Torsade start, `torsade-backup`, `torsade-purge-activity` and `torsade-purge-health-cache`, are confined by systemd: no capability and no new privilege, even for the backup, which runs as root; a read-only file system but for what each one writes; no network, devices, kernel settings nor home folders; private temporary folders; the system calls of an ordinary service only. An update rewrites these services. Those of Debian (PHP-FPM, Nginx, MariaDB) are not changed. `documentation/administration/securite.md` says what is restricted and how to see it, with `systemd-analyze security`.
+
 ## [0.21.1] - 2026-12-17
 
 Upgrading from 0.21.0 runs no migration and asks nothing of the administrator: the application does not change. The PHP dependencies are updated: the Symfony components move to their 8.2 branch, and the other packages affected by security advisories to a release of their major version that fixes them.

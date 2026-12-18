@@ -130,6 +130,19 @@ check_activity_purge() {
     sql "DELETE FROM activity_log WHERE description LIKE 'ci-%' OR event = 'activity_log.purged'"
 }
 
+# The confinement of the services the timers start: how exposed systemd finds
+# each one, from 0 to 10, never over 1, and nothing refused to them since
+# the machine started, which a script might have passed over in silence.
+check_confinement() {
+    local service
+    for service in torsade-backup torsade-purge-activity torsade-purge-health-cache; do
+        check "$service.service is confined" systemd-analyze security --no-pager --threshold=10 "$service.service"
+        journalctl --no-pager --unit "$service.service" > "$state/service.txt"
+        check_not "nothing was refused to $service.service" \
+            grep -iE 'not permitted|permission denied|read-only file system|not supported by protocol|allocation of JIT' "$state/service.txt"
+    done
+}
+
 current_version() {
     tr -d '[:space:]' < /opt/torsade/current/VERSION
 }
@@ -404,8 +417,8 @@ scenario_files() {
     check "the retention period of the activity log is written" \
         grep -qx 'ACTIVITY_LOG_RETENTION_DAYS=365' /etc/torsade/torsade.env
     check_activity_purge 365
-    check "the exposure of the services is measured" systemd-analyze security --no-pager \
-        torsade-backup.service torsade-purge-activity.service torsade-purge-health-cache.service
+    check "the service of the daily backup runs" systemctl start torsade-backup.service
+    check_confinement
     check_not "no cron job of Torsade" grep -rqs torsade /etc/cron.d /var/spool/cron
     check_not "no automatic update without the option" test -e /etc/apt/apt.conf.d/52torsade-security-updates
 
@@ -564,8 +577,29 @@ scenario_backup() {
     journalctl -t torsade-backup | tee "$state/journal.txt"
     check "the journal of the system tells the backup" grep -q 'Sauvegarde réussie' "$state/journal.txt"
 
-    local backup
+    # Confined, it makes the same backup as the command run by hand.
+    local backup nightly
+    nightly="$(find /var/backups/torsade -mindepth 1 -maxdepth 1 -type d | sort | tail -n 1)"
+    sleep 1
     backup="$(torsade-backup)"
+    if (cd "$nightly" && sha256sum --check --strict SHA256SUMS); then
+        pass "the backup of the service is whole"
+    else
+        fail "the backup of the service is whole"
+    fi
+    check "with the settings of the command" cmp "$nightly/configuration.env" "$backup/configuration.env"
+    check "and the same machine and version" \
+        cmp <(grep -v '^DATE=' "$nightly/backup.info") <(grep -v '^DATE=' "$backup/backup.info")
+    check "and the same owner and mode" \
+        test "$(mode_of "$nightly") $(mode_of "$nightly/database.sql.gz")" = "$(mode_of "$backup") $(mode_of "$backup/database.sql.gz")"
+
+    # The folder of the backups removed by mistake: the service makes it
+    # again.
+    mv /var/backups/torsade "$state/backups"
+    check "the service makes the folder of the backups again" systemctl start torsade-backup.service
+    check "closed to the others" test "$(mode_of /var/backups/torsade)" = "700 root:root"
+    rm -rf /var/backups/torsade
+    mv "$state/backups" /var/backups/torsade
     echo "$backup" > "$state/backup-path"
     ls -l "$backup"
     check "the backup is a directory of root" test "$(mode_of "$backup")" = "700 root:root"
@@ -696,6 +730,7 @@ scenario_update() {
     before="$(backups_count)"
     check "the service of the daily backup runs" systemctl start torsade-backup.service
     check "and makes a backup" test "$(backups_count)" -gt "$before"
+    check_confinement
     check "three versions at most" test "$(find /opt/torsade/releases -mindepth 1 -maxdepth 1 -type d | wc -l)" -le 3
     check "the migration of the updates ran" test "$(sql "SHOW TABLES LIKE 'update_probes'")" = update_probes
     current_version > "$state/version"

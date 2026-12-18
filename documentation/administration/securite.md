@@ -21,6 +21,27 @@ Les références entre parenthèses renvoient aux guides de l'ANSSI :
 - **MariaDB n'écoute que sur la machine** (BP-028 R80). L'application l'atteint par son socket, avec un compte qui lit et écrit les données sans pouvoir changer le schéma ; un second compte, réservé à l'installation, aux mises à jour et à la restauration, change le schéma. Leurs mots de passe sont tirés au hasard et n'apparaissent ni sur une ligne de commande, ni dans une sortie, ni dans un journal.
 - **Aucune version exposée** : ni Nginx (`server_tokens off`), ni PHP (`expose_php = Off`), ni l'application ne donnent leur version à un visiteur.
 
+### Confinement des services de Torsade
+
+Les trois services que lancent les [minuteries](exploitation.md#minuteries), `torsade-backup` (en root), `torsade-purge-activity` et `torsade-purge-health-cache` (sous le compte `torsade`), sont confinés par systemd. Si l'un d'eux était détourné, il ne pourrait atteindre que ce dont il a besoin :
+
+- **privilèges** : aucune capacité du noyau, même pour la sauvegarde en root, et aucun moyen d'en obtenir (`NoNewPrivileges`, `CapabilityBoundingSet` vide, pas de fichier `setuid`) ;
+- **fichiers** : tout le système est en lecture seule, sauf ce que le service écrit : les sauvegardes et les verrous de `/run/torsade` pour l'un, les journaux de l'application pour les deux autres, et le cache du point de contrôle pour celui qui le purge. Les dossiers personnels sont invisibles, les dossiers temporaires privés ;
+- **réseau** : aucun. MariaDB et le journal du système sont atteints par leurs sockets, qui sont des fichiers ;
+- **noyau et matériel** : ni périphériques, ni réglages du noyau, ni modules, ni horloge, ni espaces de noms ; les processus des autres comptes sont invisibles ; seuls les appels système d'un service ordinaire sont permis, et aucune zone de mémoire ne peut être à la fois modifiée et exécutée.
+
+`systemd-analyze` note l'exposition de chaque service de 0 (la plus faible) à 10, et détaille chaque protection :
+
+```bash
+systemd-analyze security torsade-backup.service
+systemd-analyze security torsade-purge-activity.service
+systemd-analyze security torsade-purge-health-cache.service
+```
+
+Une commande lancée à la main, comme `sudo torsade-backup`, n'est pas confinée : elle a les droits de qui la lance. Les services de Debian (PHP-FPM, Nginx, MariaDB) ne sont pas modifiés : leur confinement est celui que leur donnent leurs paquets.
+
+Les fichiers de ces services, dans `/etc/systemd/system/`, sont réécrits à chaque mise à jour. Pour adapter l'un d'eux à votre machine, ajoutez vos réglages par `sudo systemctl edit torsade-backup.service`, par exemple : ils vont dans un fichier à part, que les mises à jour ne touchent pas.
+
 ### TLS
 
 - TLS 1.3 de préférence, TLS 1.2 accepté, aucune version plus ancienne (TLS R3 et R4).
