@@ -164,6 +164,11 @@ if [ "$with_configuration" = yes ]; then
     # Each line as the backup holds it, quotes included.
     for setting in "${TORSADE_KEPT_SETTINGS[@]}"; do
         line="$(grep "^$setting=" "$backup/configuration.env" | tail -n 1 || true)"
+        # torsade:check would refuse it at the end, at each new attempt.
+        if [ "$setting" = ACTIVITY_LOG_RETENTION_DAYS ] && ! valid_retention_days "${line#*=}"; then
+            warn "la durée de conservation du journal que garde la sauvegarde n'est pas valide : celle de cette machine reste en place."
+            continue
+        fi
         if [ -n "$line" ]; then
             conf_set "$setting" "${line#*=}" "$TORSADE_ENV"
         fi

@@ -796,6 +796,23 @@ scenario_update_failures() {
     check "no backup was made" test "$(backups_count)" = "$before"
     check "not in maintenance" test "$(health)" = 200
 
+    # A setting torsade:check would refuse at the end: told before anything
+    # changes.
+    update="$(make_archive "$target")"
+    cp -p /etc/torsade/torsade.env "$state/torsade.env"
+    echo 'ACTIVITY_LOG_RETENTION_DAYS=3650' >> /etc/torsade/torsade.env
+    if torsade-update "$update" > "$state/update.txt" 2>&1; then
+        fail "an update with a retention period that is not valid is refused"
+    else
+        pass "an update with a retention period that is not valid is refused"
+    fi
+    cp -p "$state/torsade.env" /etc/torsade/torsade.env
+    cat "$state/update.txt"
+    check "because of the setting" grep -q "ACTIVITY_LOG_RETENTION_DAYS doit être" "$state/update.txt"
+    check "nothing changed" test "$(current_version)" = "$served" -a ! -e "/opt/torsade/releases/$target"
+    check "no backup was made" test "$(backups_count)" = "$before"
+    check "not in maintenance" test "$(health)" = 200
+
     # Before the migrations: the backup cannot be made.
     update="$(make_archive "$target")"
     chmod 0644 /usr/bin/mariadb-dump
@@ -1133,6 +1150,22 @@ scenario_rebuild() {
     sign_in camille.martin@example.test "$(cat /root/machine-1/admin-password)"
     check "the administrator of the first machine signs in" \
         test "$(header Location "$state/headers")" = "https://$(host)/dashboard"
+
+    # A backup that keeps a retention period that is not valid: the one of
+    # this machine stays, where torsade:check would refuse the other.
+    local invalid="$backup-2"
+    cp -a "$backup" "$invalid"
+    sed -i 's/^ACTIVITY_LOG_RETENTION_DAYS=.*/ACTIVITY_LOG_RETENTION_DAYS=3650/' "$invalid/configuration.env"
+    (cd "$invalid" && sha256sum database.sql.gz backup.info configuration.env > SHA256SUMS)
+    if torsade-restore --configuration --yes "$invalid" > "$state/restore.txt" 2>&1; then
+        pass "a backup with a retention period that is not valid is restored"
+    else
+        fail "a backup with a retention period that is not valid is restored"
+    fi
+    cat "$state/restore.txt"
+    check "and says that it leaves it out" grep -q "durée de conservation du journal" "$state/restore.txt"
+    check "the retention period of this machine stays" \
+        grep -qx 'ACTIVITY_LOG_RETENTION_DAYS=400' /etc/torsade/torsade.env
     finish
 }
 

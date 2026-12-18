@@ -77,6 +77,9 @@ class ActivityLogRetentionTest extends TestCase
             'a leading zero' => ['0365', null],
             'a boolean' => ['true', null],
             'another boolean' => ['false', null],
+            'the word null' => ['null', null],
+            'the word null in brackets' => ['(null)', null],
+            'the word empty' => ['empty', null],
             'far too large' => ['99999999999999999999', null],
         ];
     }
@@ -85,6 +88,18 @@ class ActivityLogRetentionTest extends TestCase
     public function test_the_setting_gives_the_period_or_none(?string $value, ?int $days): void
     {
         $this->assertSame($days, $this->configuredFor($value));
+    }
+
+    /**
+     * The scripts of the installation refuse a value that is not valid
+     * before they change anything: they hold the same bounds.
+     */
+    public function test_the_scripts_of_the_installation_hold_the_same_bounds(): void
+    {
+        $library = (string) file_get_contents(base_path('deploy/lib/torsade.sh'));
+
+        $this->assertStringContainsString('TORSADE_RETENTION_MIN_DAYS='.ActivityLogRetention::MIN_DAYS."\n", $library);
+        $this->assertStringContainsString('TORSADE_RETENTION_MAX_DAYS='.ActivityLogRetention::MAX_DAYS."\n", $library);
     }
 
     public function test_a_period_that_is_not_valid_is_no_period(): void

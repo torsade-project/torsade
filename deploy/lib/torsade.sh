@@ -92,6 +92,11 @@ TORSADE_KEPT_SETTINGS=(
     TRUSTED_PROXIES
 )
 
+# The bounds of the retention period of the activity log, in days, which
+# the application holds too.
+TORSADE_RETENTION_MIN_DAYS=180
+TORSADE_RETENTION_MAX_DAYS=1095
+
 # --- Messages ---------------------------------------------------------------
 
 # The journal of the script that runs, root only. Every command run through
@@ -215,6 +220,17 @@ conf_set() {
     chown --reference="$file" "$file.new"
     chmod --reference="$file" "$file.new"
     mv -T "$file.new" "$file"
+}
+
+# Whether a value of ACTIVITY_LOG_RETENTION_DAYS, as a file of settings
+# holds it, is one the application accepts: empty, or a whole number within
+# the bounds, quoted or not, with or without a comment after it.
+valid_retention_days() {
+    local value
+    value="$(sed -E "s/[[:space:]]*#.*\$//; s/[[:space:]]+\$//; s/^(['\"])(.*)\\1\$/\\2/" <<< "$1")"
+    [ -n "$value" ] || return 0
+    [[ "$value" =~ ^[1-9][0-9]{0,3}$ ]] \
+        && [ "$value" -ge "$TORSADE_RETENTION_MIN_DAYS" ] && [ "$value" -le "$TORSADE_RETENTION_MAX_DAYS" ]
 }
 
 # Directories with their mode and owner, whether they exist or not.

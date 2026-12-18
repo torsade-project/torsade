@@ -4,6 +4,7 @@
 
 use App\Models\Activity;
 use App\Support\ActivityLogRetention;
+use Illuminate\Support\Env;
 use Spatie\Activitylog\Actions\CleanActivityLogAction;
 use Spatie\Activitylog\Actions\LogActivityAction;
 
@@ -21,9 +22,11 @@ return [
     | runs "torsade:purge-activity", which then deletes nothing and fails.
     | The command of the package, "activitylog:clean", is not scheduled:
     | without its --days option, it follows the same period, and refuses to
-    | run when there is none.
+    | run when there is none. The value is read as it is written: env() would
+    | turn the word "null" into no value, thus into 365 days, for someone who
+    | means that nothing is to be deleted.
     */
-    'clean_after_days' => ActivityLogRetention::parse(env(ActivityLogRetention::VARIABLE)),
+    'clean_after_days' => ActivityLogRetention::parse(Env::getRepository()->get(ActivityLogRetention::VARIABLE)),
 
     'default_log_name' => 'default',
 

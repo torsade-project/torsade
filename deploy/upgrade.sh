@@ -98,6 +98,11 @@ if [ -f "$TORSADE_UPDATE_FAILED" ]; then
 fi
 valid_version "$version" || die "version illisible dans l'archive."
 version_gt "$version" "$previous_version" || die "la version $version n'est pas plus récente que la version installée $previous_version."
+# torsade:check would refuse it once this version is in service: told here,
+# before anything changes.
+retention="$(sed -n 's/^ACTIVITY_LOG_RETENTION_DAYS=//p' "$TORSADE_ENV" | tail -n 1)"
+valid_retention_days "$retention" \
+    || die "ACTIVITY_LOG_RETENTION_DAYS doit être, dans $TORSADE_ENV, un nombre entier de jours de $TORSADE_RETENTION_MIN_DAYS à $TORSADE_RETENTION_MAX_DAYS, ou rester vide : corrigez cette ligne, puis relancez la mise à jour."
 for place in "$TORSADE_ROOT" /var; do
     available="$(df --output=avail -k "$place" | tail -n 1 | tr -d ' ')"
     if [ "$available" -lt 1048576 ]; then

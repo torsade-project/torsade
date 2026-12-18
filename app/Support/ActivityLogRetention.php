@@ -32,18 +32,18 @@ final class ActivityLogRetention
     }
 
     /**
-     * The period a value of the environment stands for: the default one when
-     * it is missing or empty, null when it is anything else than a whole
-     * number within the bounds.
+     * The period a value of the environment stands for, as it is written:
+     * the default one when it is missing or empty, null when it is anything
+     * else than a whole number within the bounds.
      */
-    public static function parse(mixed $value): ?int
+    public static function parse(?string $value): ?int
     {
         if ($value === null || $value === '') {
             return self::DEFAULT_DAYS;
         }
 
         // Digits only, and no more than the highest bound takes.
-        if (! is_string($value) || preg_match('/\A[1-9][0-9]{0,3}\z/', $value) !== 1) {
+        if (preg_match('/\A[1-9][0-9]{0,3}\z/', $value) !== 1) {
             return null;
         }
 

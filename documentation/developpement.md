@@ -122,7 +122,7 @@ La commande demande un nom et une adresse e-mail, génère un mot de passe aléa
 
 Les commandes `torsade:*` acceptent `--no-interaction` ; `torsade:create-admin` prend alors `--name` et `--email`.
 
-Deux commandes servent surtout en production, décrites dans [l'exploitation](administration/exploitation.md) : `torsade:check`, qui contrôle la configuration d'une installation de production, et `torsade:purge-health-cache`, qui vide le cache de `/up` de ses entrées expirées.
+Trois commandes servent surtout en production, décrites dans [l'exploitation](administration/exploitation.md) : `torsade:check`, qui contrôle la configuration d'une installation de production, `torsade:purge-activity`, qui supprime les entrées du journal d'activité plus anciennes que leur durée de conservation, et `torsade:purge-health-cache`, qui vide le cache de `/up` de ses entrées expirées.
 
 `torsade:reset-two-factor` est le recours quand l'unique administrateur a perdu son appareil et ses codes de récupération : personne ne peut alors réinitialiser sa double authentification depuis l'interface.
 
