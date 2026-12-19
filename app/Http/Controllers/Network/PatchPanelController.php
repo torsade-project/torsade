@@ -53,7 +53,7 @@ class PatchPanelController extends Controller
             $port->setRelation('panel', $patchPanel);
         }
 
-        // What the cabled paths tell about the jacks of its ports.
+        // What the cabled paths tell about its ports and their jacks.
         $map = $paths->of([$patchPanel->siteId()]);
 
         return Inertia::render('patch-panels/Show', [
@@ -70,8 +70,9 @@ class PatchPanelController extends Controller
             // Each port with how its cabling differs from what is
             // declared around it.
             'ports' => $ports->map(fn (PatchPanelPort $port): array => NetworkPresenter::panelPort($port, [
-                ...$cabling->ofPanelPort($port),
+                ...$cabling->ofPanelPort($port, $map),
                 ...($port->jack === null ? [] : $map->ofJack($port->jack)),
+                ...$map->ofPanelPort($port),
             ])),
             // What the window of a panel chooses among.
             'connectors' => PanelConnector::options(),

@@ -27,6 +27,8 @@ use App\Models\Subnet;
 use App\Models\Trunk;
 use App\Models\TrunkLink;
 use App\Models\Vlan;
+use App\Services\Network\CabledPath;
+use App\Services\Network\CablingMap;
 use App\Services\Network\Deviations;
 use App\Services\Network\VlanCarriers;
 use App\Support\Ipv4;
@@ -242,7 +244,7 @@ final class NetworkPresenter
      *
      * @return array<string, mixed>
      */
-    public static function ipAddress(IpAddress $address, ?string $gateway, Deviations $deviations): array
+    public static function ipAddress(IpAddress $address, ?string $gateway, Deviations $deviations, ?CablingMap $map = null): array
     {
         return [
             'id' => $address->id,
@@ -264,8 +266,8 @@ final class NetworkPresenter
                 'name' => $address->device->name,
                 'site' => $address->device->site->name,
             ],
-            'jack' => self::addressJack($address),
-            'deviations' => $deviations->ofAddress($address),
+            'jack' => self::addressJack($address, $map),
+            'deviations' => $deviations->ofAddress($address, $map),
         ];
     }
 
@@ -276,7 +278,7 @@ final class NetworkPresenter
      *
      * @return array<string, mixed>
      */
-    public static function deviceAddress(IpAddress $address, Deviations $deviations): array
+    public static function deviceAddress(IpAddress $address, Deviations $deviations, ?CablingMap $map = null): array
     {
         $subnet = $address->subnet;
 
@@ -297,8 +299,8 @@ final class NetworkPresenter
                 'vid' => $subnet->vlan->vid,
                 'name' => $subnet->vlan->name,
             ],
-            'jack' => self::addressJack($address),
-            'deviations' => $deviations->ofAddress($address),
+            'jack' => self::addressJack($address, $map),
+            'deviations' => $deviations->ofAddress($address, $map),
         ];
     }
 
@@ -556,9 +558,11 @@ final class NetworkPresenter
      * panel of each, and their cords, with the port and the device of each,
      * or with the port of a panel at the other end and where it is.
      *
+     * @param  CabledPath|null  $path  The path that goes through it, if anything is patched at one of its ends.
+     * @param  list<array<string, mixed>>  $deviations
      * @return array<string, mixed>
      */
-    public static function trunkLink(TrunkLink $link): array
+    public static function trunkLink(TrunkLink $link, ?CabledPath $path = null, array $deviations = []): array
     {
         $end = fn (PatchPanelPort $port): array => [
             'id' => $port->id,
@@ -567,7 +571,19 @@ final class NetworkPresenter
             'front' => self::frontOf($port),
         ];
 
-        return ['id' => $link->id, 'ends' => [$end($link->portAt(1)), $end($link->portAt(2))]];
+        $device = fn (?Port $port): ?array => $port === null ? null : [
+            'device' => ['id' => $port->device->id, 'name' => $port->device->name],
+            'port' => ['id' => $port->id, 'name' => $port->name],
+        ];
+
+        return [
+            'id' => $link->id,
+            'ends' => [$end($link->portAt(1)), $end($link->portAt(2))],
+            // The whole path, from a port of a device, if any, to another
+            // one or to where it stops.
+            'path' => $path === null ? null : ['from' => $device($path->from), 'steps' => $path->steps(), 'to' => $device($path->to)],
+            'deviations' => $deviations,
+        ];
     }
 
     /**
@@ -622,7 +638,7 @@ final class NetworkPresenter
      *
      * @return array{id: int, label: string, place: string, path: array<string, mixed>}|null
      */
-    public static function addressJack(IpAddress $address): ?array
+    public static function addressJack(IpAddress $address, ?CablingMap $map = null): ?array
     {
         $jack = $address->jack;
 
@@ -630,7 +646,7 @@ final class NetworkPresenter
             'id' => $jack->id,
             'label' => $jack->label,
             'place' => $jack->floor->path(),
-            'path' => self::jackPath($jack),
+            'path' => self::jackPath($jack, $map),
         ];
     }
 
@@ -642,12 +658,20 @@ final class NetworkPresenter
      * the side of the desk, comes before it. The relations of JACK_PATH must
      * be loaded.
      *
-     * @return array{jack: array{id: int, label: string, place: string}, plugged: array{cord_id: int, device: array{id: int, name: string}, port: array{id: int, name: string}}|null, panel_port: array{id: int, name: string, panel_id: int}|null, device: array{id: int, name: string}|null, port: array{id: int, name: string}|null, configuration: string|null}
+     * With the map of the cabled paths, it goes on through the trunks and
+     * the cords between panels: what lies between the port of its panel and
+     * the device is told in "via", and what stops it elsewhere than at the
+     * front of that port in "stop", each only when there is something to
+     * tell.
+     *
+     * @return array{jack: array{id: int, label: string, place: string}, plugged: array{cord_id: int, device: array{id: int, name: string}, port: array{id: int, name: string}}|null, panel_port: array{id: int, name: string, panel_id: int}|null, device: array{id: int, name: string}|null, port: array{id: int, name: string}|null, configuration: string|null, via?: list<array<string, mixed>>, stop?: array{reason: string, name: string|null}}
      */
-    public static function jackPath(Jack $jack): array
+    public static function jackPath(Jack $jack, ?CablingMap $map = null): array
     {
         $panelPort = $jack->panelPort;
-        $port = $panelPort?->cord?->port;
+        $path = $map?->fromJack($jack);
+        $port = $map === null ? $panelPort?->cord?->port : $map->servedBy($jack);
+        $via = array_slice($path?->steps() ?? [], 1);
         $plugged = $jack->cord;
 
         return [
@@ -661,6 +685,10 @@ final class NetworkPresenter
             'device' => $port === null ? null : ['id' => $port->device->id, 'name' => $port->device->name],
             'port' => $port === null ? null : ['id' => $port->id, 'name' => $port->name],
             'configuration' => $port === null ? null : self::configurationOf($port),
+            ...($via === [] ? [] : ['via' => $via]),
+            ...($path !== null && in_array($path->end, [CabledPath::BACK, CabledPath::JACK, CabledPath::RETIRED], true)
+                ? ['stop' => ['reason' => $path->end, 'name' => $path->retired]]
+                : []),
         ];
     }
 
@@ -673,7 +701,7 @@ final class NetworkPresenter
      * @param  list<array<string, mixed>>  $deviations
      * @return array<string, mixed>
      */
-    public static function jackLine(Jack $jack, array $deviations = []): array
+    public static function jackLine(Jack $jack, array $deviations = [], ?CablingMap $map = null): array
     {
         $panelPort = $jack->panelPort;
 
@@ -690,7 +718,7 @@ final class NetworkPresenter
                 'number' => $panelPort->number,
                 'panel' => ['id' => $panelPort->panel->id, 'name' => $panelPort->panel->name],
             ],
-            'path' => self::jackPath($jack),
+            'path' => self::jackPath($jack, $map),
             // The cord of the device plugged into the jack: what its window
             // changes.
             'cord' => $jack->cord === null ? null : [
@@ -789,9 +817,10 @@ final class NetworkPresenter
      *
      * @param  array{id: int, device: array{id: int, name: string}, port: string}|null  $link  What the port is linked to, if it is.
      * @param  list<array{kind: string, reason: string}>  $deviations  How its cabling differs from what is declared around it.
+     * @param  CabledPath|null  $path  Where its cord leads, told when it goes further than one port of a panel.
      * @return array<string, mixed>
      */
-    public static function port(Port $port, ?array $link = null, array $deviations = []): array
+    public static function port(Port $port, ?array $link = null, array $deviations = [], ?CabledPath $path = null): array
     {
         return [
             'id' => $port->id,
@@ -816,6 +845,7 @@ final class NetworkPresenter
             'link' => $link,
             'cord' => $port->relationLoaded('patchCord') ? self::cordOf($port) : null,
             'jack_cord' => $port->relationLoaded('jackCord') ? self::jackCordOf($port) : null,
+            ...($path !== null && $path->isLong() ? ['path' => $path->steps()] : []),
             'deviations' => $deviations,
         ];
     }
@@ -901,7 +931,7 @@ final class NetworkPresenter
      *
      * @param  list<array<string, mixed>>  $deviations
      * @param  int|null  $from  The device whose page shows the link, if any.
-     * @param  array{port_id: int, panel_port: array<string, mixed>, jack: array<string, mixed>}|null  $path
+     * @param  array{port_id: int, panel_port: array<string, mixed>, jack: array<string, mixed>|null, steps: list<array<string, mixed>>}|null  $path
      * @return array<string, mixed>
      */
     public static function link(Link $link, array $deviations = [], ?int $from = null, ?array $path = null): array
@@ -954,7 +984,7 @@ final class NetworkPresenter
      * @param  Collection<int, Link>  $links
      * @param  array<int, list<array<string, mixed>>>  $deviations  The deviations of each link, by its identifier.
      * @param  int|null  $from  The device whose page shows the links, if any.
-     * @param  array<int, array{port_id: int, panel_port: array<string, mixed>, jack: array<string, mixed>}>  $paths  The cabled path of each link the cabling confirms, by its identifier.
+     * @param  array<int, array{port_id: int, panel_port: array<string, mixed>, jack: array<string, mixed>|null, steps: list<array<string, mixed>>}>  $paths  The cabled path of each link the cabling confirms, by its identifier.
      * @return list<array{key: string, aggregated: bool, links: list<array<string, mixed>>, deviations: list<array<string, mixed>>}>
      */
     public static function linkLines(Collection $links, array $deviations, ?int $from = null, array $paths = []): array

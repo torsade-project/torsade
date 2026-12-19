@@ -5,6 +5,7 @@ import { Unlink } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
+import CabledSteps from '@/components/network/CabledSteps.vue';
 import Deviation from '@/components/network/Deviation.vue';
 import Fact from '@/components/network/Fact.vue';
 import FactBand from '@/components/network/FactBand.vue';
@@ -31,7 +32,7 @@ import type {
 
 // A trunk: its type of cable, where its two panels are, and its links face
 // to face, port by port, each with what is patched at the front of its two
-// ports. Links are added as a series and taken away one or several at once.
+// ports and the whole path that goes through it. Links are added as a series and taken away one or several at once.
 const props = defineProps<{
     trunk: Trunk;
     // Its links, by the number of the port of the first panel.
@@ -288,6 +289,12 @@ const confirmRemoval = (): void => {
                                     {{ $t('At the front') }}
                                 </th>
                             </template>
+                            <th scope="col" class="align-top">
+                                {{ $t('Path') }}
+                            </th>
+                            <th scope="col" class="align-top">
+                                {{ $t('Deviations') }}
+                            </th>
                             <th
                                 v-if="canEdit"
                                 scope="col"
@@ -331,6 +338,37 @@ const confirmRemoval = (): void => {
                                     <PanelPortFront :front="end.front" />
                                 </td>
                             </template>
+                            <td class="min-w-60" data-test="trunk-path">
+                                <template v-if="link.path">
+                                    <template v-if="link.path.from">
+                                        <PanelPortFront
+                                            :front="link.path.from"
+                                        />
+                                        <span class="text-muted-foreground">
+                                            ›
+                                        </span>
+                                    </template>
+                                    <CabledSteps
+                                        class="text-sm"
+                                        :steps="link.path.steps"
+                                    />
+                                    <template v-if="link.path.to">
+                                        <span class="text-muted-foreground">
+                                            ›
+                                        </span>
+                                        <PanelPortFront :front="link.path.to" />
+                                    </template>
+                                </template>
+                                <span v-else class="text-muted-foreground">{{
+                                    $t('Not patched')
+                                }}</span>
+                            </td>
+                            <td class="min-w-44">
+                                <Deviation
+                                    :deviations="link.deviations"
+                                    compact
+                                />
+                            </td>
                             <td v-if="canEdit" class="py-1 text-right">
                                 <Button
                                     type="button"

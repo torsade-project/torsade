@@ -168,10 +168,19 @@ class DeviceController extends Controller
 
         // Its links, in the order of its ports, and where their two ends
         // do not agree, or the cabling with them. A link may join two
-        // sites: the cabling of each end is read on its own site.
+        // sites: the cabling of each end is read on its own site, and that of
+        // the jacks its addresses are plugged into on theirs.
         $links = $this->linksOf($device);
+
+        $addresses = $device->ipAddresses()
+            ->with(['subnet.vlan.site', 'subnet.site', ...NetworkPresenter::ADDRESS_JACK])
+            ->orderBy('address')
+            ->get()
+            ->each(fn (IpAddress $address) => $address->setRelation('device', $device));
+
         $map = $paths->of([
             $device->site_id,
+            ...CabledPaths::sitesOf($addresses->pluck('jack')),
             ...$links->flatMap(fn (Link $link): array => $link->ends->map(fn ($end): int => $end->port->device->site_id)->all())->all(),
         ]);
         $differing = $linkDeviations->ofLinks($links, $device->id, $map);
@@ -195,12 +204,6 @@ class DeviceController extends Controller
 
         $aggregates = $aggregateModels->map(fn (PortAggregate $aggregate): array => NetworkPresenter::aggregate($aggregate, $aggregateDeviations[$aggregate->id] ?? []));
 
-        $addresses = $device->ipAddresses()
-            ->with(['subnet.vlan.site', 'subnet.site', ...NetworkPresenter::ADDRESS_JACK])
-            ->orderBy('address')
-            ->get()
-            ->each(fn (IpAddress $address) => $address->setRelation('device', $device));
-
         $members = $device->members()
             ->with(['template', 'room.floor.building'])
             ->withCount('ports')
@@ -218,7 +221,7 @@ class DeviceController extends Controller
         $portDeviations = [];
 
         foreach ($ports as $port) {
-            $portDeviations[$port->id] = [...$cabling->ofPort($port), ...$map->ofPort($port)];
+            $portDeviations[$port->id] = [...$cabling->ofPort($port, $map), ...$map->ofPort($port)];
         }
 
         // A switch has one table of VLANs: what its ports and its
@@ -242,7 +245,7 @@ class DeviceController extends Controller
             'memberLimits' => ['min' => DeviceMember::MIN_POSITION, 'max' => DeviceMember::MAX_POSITION],
             // The ports of every member, in the order of each member: the
             // page groups them.
-            'ports' => $ports->map(fn (Port $port): array => NetworkPresenter::port($port, $facing[$port->id] ?? null, $portDeviations[$port->id])),
+            'ports' => $ports->map(fn (Port $port): array => NetworkPresenter::port($port, $facing[$port->id] ?? null, $portDeviations[$port->id], $map->fromPort($port))),
             // Its aggregates of ports, by name: their ports are those of
             // the list above that name them.
             'aggregates' => $aggregates,
@@ -277,7 +280,7 @@ class DeviceController extends Controller
                     'quantity' => PortNaming::MAX_QUANTITY,
                 ],
             ],
-            'addresses' => $addresses->map(fn (IpAddress $address): array => NetworkPresenter::deviceAddress($address, $deviations)),
+            'addresses' => $addresses->map(fn (IpAddress $address): array => NetworkPresenter::deviceAddress($address, $deviations, $map)),
             // The jacks whose label holds what is typed in the field "Jack"
             // of the window of a new address.
             'jackChoices' => Inertia::optional(fn (): array => JackController::plugChoices($request->jackSite(), $request->jackSearch())),
@@ -298,7 +301,7 @@ class DeviceController extends Controller
             'oppositePorts' => Inertia::optional(fn (): ?array => $this->freePortsOf($device, $request->opposite())),
             // The jacks of the site a port can be plugged into, looked for
             // when the window "Plug into a jack" asks.
-            'pluggableJacks' => Inertia::optional(fn (): array => JackController::pluggableJacks($device->site_id)),
+            'pluggableJacks' => Inertia::optional(fn (): array => JackController::pluggableJacks($device->site_id, $paths)),
         ]);
     }
 

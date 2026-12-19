@@ -260,7 +260,8 @@ final class Deviations
      * the network of a VLAN the device carries, whatever its site. A subnet
      * without a site is on no site in particular: nothing differs. Then how
      * it stands with regard to the jack it is plugged into, when that jack
-     * is loaded (see CablingDeviations::ofAddress()).
+     * is loaded, at the end of the whole path of the jack when the map of
+     * the cabled paths is given (see CablingDeviations::ofAddress()).
      *
      * The subnet of the address with its site and its VLAN, and its device
      * with its site, must be loaded; for a subnet that has a VLAN, the
@@ -269,13 +270,13 @@ final class Deviations
      *
      * @return list<Deviation>
      */
-    public function ofAddress(IpAddress $address): array
+    public function ofAddress(IpAddress $address, ?CablingMap $map = null): array
     {
         $device = $address->device;
         $site = $address->subnet->site;
 
         // Those of its jack, when the jack is loaded with its path.
-        $cabling = $address->relationLoaded('jack') ? (new CablingDeviations)->ofAddress($address) : [];
+        $cabling = $address->relationLoaded('jack') ? (new CablingDeviations)->ofAddress($address, $map) : [];
 
         if ($device === null || $site === null || $device->site_id === $site->id) {
             return $cabling;

@@ -1,6 +1,8 @@
 <!-- torsade/resources/js/components/network/JackPath.vue -->
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import CabledSteps from '@/components/network/CabledSteps.vue';
+import { trans } from '@/lib/i18n';
 import { show as showDevice } from '@/routes/devices';
 import { show as showPanel } from '@/routes/patch-panels';
 import type { JackPathData } from '@/types';
@@ -10,8 +12,10 @@ import type { JackPathData } from '@/types';
 // the other end of the cord, and what that port carries. "B.15 › PB-A 15 ›
 // sw-etage-1 1/0/15 › Accès 10". The device plugged into the jack, on the
 // side of the desk, comes first: "Branché : ap-salle-reunion 1 › B.14 › …".
-// It stops where nothing is declared, and says so. On a narrow screen, the
-// steps go to the next line.
+// The trunks and the cords between panels it goes through come between the
+// panel and the device. It stops where nothing is declared, or where
+// something is retired, and says so. On a narrow screen, the steps go to the
+// next line.
 withDefaults(
     defineProps<{
         path: JackPathData;
@@ -20,6 +24,23 @@ withDefaults(
     }>(),
     { withJack: true },
 );
+
+// Why the path leads to no device: no cord at the front of the last port of
+// a panel, most of the time.
+const missing = (path: JackPathData): string => {
+    switch (path.stop?.reason) {
+        case 'back':
+            return trans('no cable at the back');
+        case 'jack':
+            return trans('nothing plugged');
+        case 'retired':
+            return trans('cut, :name is retired', {
+                name: path.stop.name ?? '',
+            });
+        default:
+            return trans('not patched (feminine)');
+    }
+};
 </script>
 
 <template>
@@ -52,6 +73,10 @@ withDefaults(
                 >{{ path.panel_port.name }}</Link
             >
             <span class="text-muted-foreground">›</span>
+            <template v-if="path.via">
+                <CabledSteps :steps="path.via" data-test="jack-path-via" />
+                <span class="text-muted-foreground">›</span>
+            </template>
             <template v-if="path.device && path.port">
                 <span
                     class="inline-flex items-baseline gap-1.5 whitespace-nowrap"
@@ -76,7 +101,7 @@ withDefaults(
                 v-else
                 class="text-muted-foreground"
                 data-test="jack-path-missing"
-                >{{ $t('not patched (feminine)') }}</span
+                >{{ missing(path) }}</span
             >
         </template>
         <span

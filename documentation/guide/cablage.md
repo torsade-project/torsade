@@ -156,7 +156,7 @@ Rôle : `reader`, `editor` ou `admin`.
 
 La page **Rocades** liste toutes les rocades : nom, site, type de câble et catégorie, les deux panneaux avec leur local, nombre de liens et statut. Elle se filtre par **Site** et par **Statut**.
 
-La page d'une rocade montre ses caractéristiques, puis ses **Liens** face à face, port par port. De chaque côté, la colonne **À l'avant** dit ce qui est brassé sur le port, ou **Non brassé**.
+La page d'une rocade montre ses caractéristiques, puis ses **Liens** face à face, port par port. De chaque côté, la colonne **À l'avant** dit ce qui est brassé sur le port, ou **Non brassé**. La colonne **Chemin** donne le chemin complet qui passe par ce lien, d'un équipement à l'autre, ou jusqu'où il va.
 
 ### Modifier ou supprimer une rocade
 
@@ -430,8 +430,9 @@ Le chemin d'une prise répond à la question de tous les jours : « cette prise,
 1. l'équipement branché sur la prise, s'il y en a un, précédé de « Branché : » ;
 2. la prise ;
 3. le port de panneau où arrive son capillaire ;
-4. l'équipement et le port au bout du cordon ;
-5. ce que porte ce port : son mode et ses VLAN, ou ceux de son agrégat.
+4. s'il y en a, les cordons entre panneaux et les rocades traversés, port de panneau par port de panneau ;
+5. l'équipement et le port au bout du chemin ;
+6. ce que porte ce port : son mode et ses VLAN, ou ceux de son agrégat.
 
 Exemples de la démonstration :
 
@@ -443,11 +444,14 @@ Le port de panneau mène à la page du panneau, chaque équipement à sa page.
 
 Le chemin s'arrête là où rien n'est saisi, et le dit :
 
-| Chemin                           | Ce qui manque                                                                      |
-| -------------------------------- | ---------------------------------------------------------------------------------- |
-| `B.15 › PB-B 15 › non brassée`   | Aucun cordon sur le port de panneau.                                               |
-| `R.07 › non reliée à un panneau` | Aucun capillaire saisi pour la prise.                                              |
-| `… › Aucun mode`                 | Le port d'équipement au bout du cordon n'a pas de mode (cas d'un port de serveur). |
+| Chemin                            | Ce qui manque                                                                      |
+| --------------------------------- | ---------------------------------------------------------------------------------- |
+| `B.15 › PB-B 15 › non brassée`    | Aucun cordon sur le port de panneau.                                               |
+| `R.07 › non reliée à un panneau`  | Aucun capillaire saisi pour la prise.                                              |
+| `… › aucun câble à l'arrière`     | Ni prise ni rocade à l'arrière du dernier port de panneau.                         |
+| `… › rien de branché`             | Le chemin arrive à une autre prise, où rien n'est branché.                         |
+| `… › coupé (objet retiré : PB-A)` | Le panneau, la rocade, la prise ou l'équipement nommé est retiré.                  |
+| `… › Aucun mode`                  | Le port d'équipement au bout du cordon n'a pas de mode (cas d'un port de serveur). |
 
 Le chemin s'affiche dans la colonne **Chemin** de la page **Prises**, et sous le nom d'hôte de chaque adresse branchée sur une prise, sur la page de son sous-réseau et sur celle de son équipement. Les adresses branchées ne font pas partie de la ligne du chemin : sur la page **Prises**, elles sont dans la colonne **Adresses**.
 
@@ -457,19 +461,23 @@ Sur la page d'un équipement, la colonne **Liaison et cordon** de ses ports mont
 
 Rôle : `reader`, `editor` ou `admin`.
 
-Deux ports sont câblés l'un à l'autre quand le premier est brassé vers une prise sur laquelle le second est branché : `sw-etage-1` `1/0/21` est brassé vers PB-B 13, dont la prise B.13 porte la borne `ap-etage-1`, branchée par son port `eth0`. Torsade ne stocke pas ce chemin : il le déduit des cordons et du capillaire, à chaque affichage.
+Deux ports sont câblés l'un à l'autre quand un chemin continu mène du premier au second. Le plus simple : le premier est brassé vers une prise sur laquelle le second est branché. `sw-etage-1` `1/0/21` est brassé vers PB-B 13, dont la prise B.13 porte la borne `ap-etage-1`, branchée par son port `eth0`.
 
-Quand une liaison relie ces deux ports, le câblage est son chemin physique. La page **Liaisons** l'affiche sous le support de la liaison : « par PB-B 13 › B.13 », qui mène à la prise ; le lieu du panneau et celui de la prise sont dans l'infobulle. Le schéma physique dessine la liaison en deux traits, du switch au port du panneau, puis du panneau à la borne, la prise en étiquette (voir [Schémas](schemas.md)).
+Le chemin peut avoir plus d'étapes, dans n'importe quel ordre : il suit les cordons de brassage, les capillaires, les cordons de prise, les rocades et les cordons entre panneaux. D'un cœur à un switch d'étage, il traverse ainsi une rocade, « PB-A 3 › R-01 › PB-B 3 » ; dans un local intermédiaire, un cordon entre panneaux enchaîne deux rocades, « PB-A 3 › R-01 › PB-B 3 › PB-C 7 › R-02 › PB-D 7 ».
+
+Torsade ne stocke pas ce chemin : il le déduit de ce qui est déclaré, à chaque affichage.
+
+Quand une liaison relie ces deux ports, le câblage est son chemin physique. La page **Liaisons** l'affiche sous le support de la liaison, « par PB-B 13 › B.13 ». Chaque étape mène à sa page, son lieu dans l'infobulle ; celle d'une rocade donne aussi son type de câble et sa catégorie. Le chemin s'affiche de même sur la page de chaque équipement, et, en entier, sur la page d'une rocade, dans la colonne **Chemin** de chaque lien. Le schéma physique dessine la liaison en deux traits, du switch au port du panneau, puis du panneau à la borne, la prise en étiquette (voir [Schémas](schemas.md)).
 
 Un équipement branché par son adresse, sans cordon de prise, est câblé lui aussi au port brassé vers sa prise, sans port à lui : c'est le cas de l'imprimante `imp-compta`, dont l'adresse `10.10.10.21` est branchée sur B.16. Derrière une prise où un équipement est branché, seul cet équipement est câblé : un poste branché derrière un téléphone ne l'est pas.
 
-Ce qui est retiré, l'équipement, le panneau ou la prise, coupe le chemin.
+Ce qui est retiré, l'équipement, le panneau, la rocade ou la prise, coupe le chemin.
 
 ## Repérer les écarts de câblage
 
 Rôle : `reader`, `editor` ou `admin`.
 
-Un écart ne refuse rien : il montre un câblage qui ne colle pas avec ce qui est déclaré autour. Torsade en signale dix sortes :
+Un écart ne refuse rien : il montre un câblage qui ne colle pas avec ce qui est déclaré autour. Torsade en signale treize sortes :
 
 - un cordon entre un panneau et un équipement rangés dans deux locaux différents ;
 - une rocade dont le type de câble ne correspond pas au connecteur d'un de ses panneaux, comme une fibre sur un panneau RJ45 ;
@@ -479,6 +487,9 @@ Un écart ne refuse rien : il montre un câblage qui ne colle pas avec ce qui es
 - une liaison que le câblage contredit : le câblage d'un de ses ports mène ailleurs, comme pour `ap-etage-2`, branchée sur C.10, brassée vers `sw-etage-2` `1/0/16`, mais reliée à `1/0/21` ;
 - un câblage encore en place pour une liaison retirée, comme `ap-atelier-2` sur H.04 ;
 - un port relié à un autre équipement et brassé vers une prise où rien n'est branché, comme `sw-etage-1` `1/0/22`, relié à `ap-salle-reunion` et brassé vers B.14 ; l'écart propose **Brancher** le port en face sur la prise, quand c'est possible ;
+- un port relié à un autre équipement, dont le câblage s'arrête à un port de panneau non brassé, au bout d'une rocade par exemple ; l'écart propose **Brasser**, qui pose le cordon jusqu'au port en face, quand c'est possible ;
+- une boucle : des rocades et des cordons entre panneaux qui reviennent à leur point de départ ;
+- une liaison dont le câblage traverse une rocade d'un autre type, comme une liaison en cuivre par une rocade en fibre ;
 - une adresse active branchée sur une prise non brassée ;
 - une adresse, active ou prévue, dont le VLAN n'est pas porté par le port au bout de la prise.
 

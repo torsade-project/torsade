@@ -145,7 +145,7 @@ Exemple de la démonstration : sur la page de `sw-serveurs`, son agrégat `Po1` 
 
 Rôle : `reader`, `editor` ou `admin`.
 
-Quand un bout d'une liaison est brassé vers une prise sur laquelle l'autre bout est branché, ce câblage est le chemin physique de la liaison (voir [Le chemin câblé](cablage.md#le-chemin-câblé)). Dans la liste **Liaisons**, il s'affiche sous le support : « par PB-B 13 › B.13 » pour la liaison de `sw-etage-1` › `1/0/21` à `ap-etage-1` › `eth0`. Le lien mène à la prise, sur la page **Prises** ; le lieu du panneau et celui de la prise sont dans son infobulle.
+Quand le câblage mène d'un bout d'une liaison à l'autre, à travers un panneau et une prise, ou des rocades et des cordons entre panneaux, il est le chemin physique de la liaison (voir [Le chemin câblé](cablage.md#le-chemin-câblé)). Dans la liste **Liaisons**, il s'affiche sous le support : « par PB-B 13 › B.13 » pour la liaison de `sw-etage-1` › `1/0/21` à `ap-etage-1` › `eth0`. Chaque étape mène à sa page, et son infobulle dit son lieu.
 
 Le chemin câblé ne remplace pas la liaison : il la confirme. Quand le câblage la contredit, ou qu'il reste en place pour une liaison retirée, Torsade le signale comme écart. Sur le schéma physique, une liaison au chemin câblé connu se dessine en deux traits, à travers son panneau (voir [Schémas](schemas.md)). Le chemin câblé d'une liaison agrégée est donné lien par lien, dans l'infobulle de son trait.
 
@@ -165,7 +165,9 @@ Les écarts d'une liaison, en bref :
 - une liaison active sur un port désactivé ;
 - une liaison que le câblage contredit : le câblage d'un de ses ports mène à un autre port que la liaison ;
 - un câblage encore en place pour une liaison retirée ;
-- un port relié et brassé vers une prise où rien n'est branché : l'écart propose **Brancher**, qui branche le port d'en face sur cette prise, quand il est du même site et libre de tout cordon.
+- un port relié et brassé vers une prise où rien n'est branché : l'écart propose **Brancher**, qui branche le port d'en face sur cette prise, quand il est du même site et libre de tout cordon ;
+- un port relié dont le câblage s'arrête à un port de panneau non brassé, au bout d'une rocade par exemple : l'écart propose **Brasser**, aux mêmes conditions ;
+- un support qui n'est pas celui d'une rocade traversée, ou un DAC ou un AOC qui traverse une rocade.
 
 Ils apparaissent dans la colonne **Écarts** des liaisons, dans la liste des écarts de la page de l'équipement, et peuvent être isolés avec le filtre **Avec écart seulement** de la liste **Liaisons**. Leur détail est dans [Écarts](ecarts.md).
 

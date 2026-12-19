@@ -87,7 +87,7 @@ class JackController extends Controller
         $map = $paths->of($site === null ? null : [$site]);
 
         $lines = array_values(array_filter(
-            $jacks->map(fn (Jack $jack): array => NetworkPresenter::jackLine($jack, [...$cabling->ofJack($jack), ...$map->ofJack($jack)]))->all(),
+            $jacks->map(fn (Jack $jack): array => NetworkPresenter::jackLine($jack, [...$cabling->ofJack($jack, $map), ...$map->ofJack($jack)], $map))->all(),
             fn (array $line): bool => ! $differing || $line['deviations'] !== [],
         ));
 
@@ -307,8 +307,10 @@ class JackController extends Controller
      *
      * @return list<array{floor: int, place: string, jacks: list<array{id: int, label: string, location: string|null, path: array<string, mixed>}>}>
      */
-    public static function pluggableJacks(int $siteId): array
+    public static function pluggableJacks(int $siteId, CabledPaths $paths): array
     {
+        $map = $paths->of([$siteId]);
+
         $jacks = Jack::query()
             ->where('status', '!=', Status::Retired->value)
             ->doesntHave('cord')
@@ -329,7 +331,7 @@ class JackController extends Controller
                 'id' => $jack->id,
                 'label' => $jack->label,
                 'location' => $jack->location,
-                'path' => NetworkPresenter::jackPath($jack),
+                'path' => NetworkPresenter::jackPath($jack, $map),
             ];
         }
 

@@ -80,7 +80,7 @@ enum DeviationKind: string
     /** A cord between a panel that takes copper and one that takes fibres. */
     case PanelCordConnectors = 'panel_cord_connectors';
 
-    /** Two ports cabled to each other through a jack, neither of them linked. */
+    /** Two ports cabled to each other, neither of them linked. */
     case CablingWithoutLink = 'cabling_without_link';
 
     /** A link one of whose ends is cabled to another port than its own. */
@@ -91,6 +91,15 @@ enum DeviationKind: string
 
     /** A linked port patched to a jack where nothing is plugged. */
     case LinkedWithoutPlug = 'linked_without_plug';
+
+    /** A linked port whose cabling stops at a port of a panel without a cord. */
+    case LinkedWithoutPatch = 'linked_without_patch';
+
+    /** Trunks and cords between panels that form a ring. */
+    case CablingLoop = 'cabling_loop';
+
+    /** A link whose path goes through a trunk of another medium. */
+    case LinkMediumOfTrunk = 'link_medium_of_trunk';
 
     /** An active address plugged into a jack that is not patched. */
     case AddressOnUnpatchedJack = 'address_on_unpatched_jack';

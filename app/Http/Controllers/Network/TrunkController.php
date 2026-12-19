@@ -17,6 +17,7 @@ use App\Models\PatchPanelPort;
 use App\Models\Site;
 use App\Models\Trunk;
 use App\Models\TrunkLink;
+use App\Services\Network\CabledPaths;
 use App\Services\Network\CablingDeviations;
 use App\Services\Network\Trunks;
 use App\Support\Actor;
@@ -78,11 +79,12 @@ class TrunkController extends Controller
 
     /**
      * A trunk: where its two panels are, and its links face to face, each
-     * with what is patched at the front of its two ports.
+     * with what is patched at the front of its two ports and the whole path
+     * that goes through it.
      *
      * The number of queries does not depend on the number of links.
      */
-    public function show(Trunk $trunk, CablingDeviations $cabling): Response
+    public function show(Trunk $trunk, CablingDeviations $cabling, CabledPaths $paths): Response
     {
         $trunk->load(['site', 'panelA.room.floor.building', 'panelB.room.floor.building'])->loadCount('links');
 
@@ -96,9 +98,12 @@ class TrunkController extends Controller
             ->sortBy(fn (TrunkLink $link): int => $link->portAt(1)->number)
             ->values();
 
+        // The path that goes through each of its links, and what it tells.
+        $map = $paths->of([$trunk->site_id]);
+
         return Inertia::render('trunks/Show', [
             'trunk' => NetworkPresenter::trunk($trunk),
-            'links' => $links->map(fn (TrunkLink $link): array => NetworkPresenter::trunkLink($link)),
+            'links' => $links->map(fn (TrunkLink $link): array => NetworkPresenter::trunkLink($link, $map->throughTrunkLink($link), $map->ofTrunkLink($link))),
             // How the cable differs from the panels it ends on.
             'deviations' => $cabling->ofTrunk($trunk),
             // The ports of each panel, by number, with what is at their

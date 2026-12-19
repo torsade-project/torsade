@@ -74,6 +74,13 @@ export type Deviation = {
               type: 'plug';
               jack: number;
               port: number;
+          }
+        | {
+              type: 'patch';
+              panel: number;
+              panel_port: number;
+              device: number;
+              port: number;
           };
 };
 
@@ -573,12 +580,7 @@ export type TrunkPanel = {
 
 // What a port of a panel is patched to at its front: a port of a device, or
 // a port of a panel.
-export type PanelPortFront =
-    | {
-          device: { id: number; name: string };
-          port: { id: number; name: string };
-      }
-    | { panel_port: PlacedPanelPort };
+export type PanelPortFront = DevicePort | { panel_port: PlacedPanelPort };
 
 // A port of a panel named away from it, "PB-C 7", with the room it is in.
 export type PlacedPanelPort = {
@@ -600,6 +602,21 @@ export type PanelPortFrontChoice = {
 export type TrunkLinkLine = {
     id: number;
     ends: [TrunkLinkEnd, TrunkLinkEnd];
+    // The whole path that goes through it, from a port of a device to
+    // another one, or to where it stops; null when nothing is patched at
+    // either of its ends.
+    path: {
+        from: DevicePort | null;
+        steps: CabledStep[];
+        to: DevicePort | null;
+    } | null;
+    deviations: Deviation[];
+};
+
+// A port of a device, named with it: "sw-etage-1 1/0/24".
+export type DevicePort = {
+    device: { id: number; name: string };
+    port: { id: number; name: string };
 };
 
 export type TrunkLinkEnd = {
@@ -683,6 +700,13 @@ export type JackPathData = {
     port: { id: number; name: string } | null;
     // What the port of the device carries; null without a mode.
     configuration: string | null;
+    // What lies between the port of its panel and the device, when the path
+    // goes on through trunks or cords between panels.
+    via?: CabledStep[];
+    // What stops it elsewhere than at the front of a port of a panel: no
+    // cable at the back of one, a jack where nothing is plugged, or
+    // something retired, by its name.
+    stop?: { reason: 'back' | 'jack' | 'retired'; name: string | null };
 };
 
 // A jack as the list of jacks shows it.
@@ -918,6 +942,9 @@ export type Port = {
               };
           })
         | null;
+    // Where its cord leads, told when it goes further than one port of a
+    // panel.
+    path?: CabledStep[];
     // How its cabling differs from what is declared around it.
     deviations: Deviation[];
 };
@@ -993,8 +1020,40 @@ export type DeviceLink = {
     deviations: Deviation[];
 };
 
-// The physical path of a link: the port patched to a panel, the port of the
-// panel and the jack where the port in front is plugged.
+// A step of a cabled path: a port of a panel, a trunk or a jack, with its
+// name and where it is. Two ports of panels that follow each other are
+// joined by a cord between panels.
+export type CabledStep =
+    | {
+          type: 'panel_port';
+          id: number;
+          // "PB-A 3".
+          name: string;
+          panel_id: number;
+          // The room of its panel, with where it is.
+          place: string;
+      }
+    | {
+          type: 'trunk';
+          id: number;
+          name: string;
+          // Its type of cable with its grade: "Fibre multimode OM4".
+          medium: string;
+          // The rooms of the two panels it joins, in the order of the path.
+          places: [string, string];
+      }
+    | {
+          type: 'jack';
+          id: number;
+          name: string;
+          floor_id: number;
+          // The building and the floor of the jack.
+          place: string;
+      };
+
+// The physical path of a link: the port it is told from, the first port of a
+// panel, the jack where the port in front is plugged, if it goes through
+// one, and every step in order.
 export type CabledPath = {
     port_id: number;
     panel_port: {
@@ -1010,7 +1069,8 @@ export type CabledPath = {
         floor_id: number;
         // The building and the floor of the jack.
         place: string;
-    };
+    } | null;
+    steps: CabledStep[];
 };
 
 // A line of a table of links: one link, or the links between the ports of

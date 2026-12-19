@@ -31,6 +31,11 @@ use App\Models\Vlan;
  * an imperfection visible, with its reason in words. The methods work on
  * objects already read with what they say they need, and never query.
  *
+ * The port at the end of a jack is the one its path leads to on the side of
+ * its panel, through the trunks and the cords between panels when the map of
+ * the cabled paths is given; without it, only the cord laid on the very
+ * panel of the jack is followed.
+ *
  * The VLAN of an address is the VLAN of its subnet. The port at the end of
  * a jack carries it in access as its VLAN or its voice VLAN, in trunk as its
  * native VLAN or a tagged one; for a port of an aggregate, the mode and the
@@ -99,7 +104,7 @@ final class CablingDeviations
      *
      * @return list<Deviation>
      */
-    public function ofPanelPort(PatchPanelPort $panelPort): array
+    public function ofPanelPort(PatchPanelPort $panelPort, ?CablingMap $map = null): array
     {
         $cord = $panelPort->cord;
         $jack = $panelPort->jack;
@@ -118,7 +123,7 @@ final class CablingDeviations
         if ($jack !== null) {
             $jack->setRelation('panelPort', $panelPort);
 
-            $deviations = [...$deviations, ...$this->ofJackAddresses($jack)];
+            $deviations = [...$deviations, ...$this->ofJackAddresses($jack, $map)];
         }
 
         return $deviations;
@@ -130,9 +135,9 @@ final class CablingDeviations
      *
      * @return list<Deviation>
      */
-    public function ofJack(Jack $jack): array
+    public function ofJack(Jack $jack, ?CablingMap $map = null): array
     {
-        return $this->ofJackAddresses($jack);
+        return $this->ofJackAddresses($jack, $map);
     }
 
     /**
@@ -144,7 +149,7 @@ final class CablingDeviations
      *
      * @return list<Deviation>
      */
-    public function ofAddress(IpAddress $address): array
+    public function ofAddress(IpAddress $address, ?CablingMap $map = null): array
     {
         $jack = $address->jack;
 
@@ -152,7 +157,7 @@ final class CablingDeviations
             return [];
         }
 
-        $port = $jack->panelPort?->cord?->port;
+        $port = self::servedBy($jack, $map);
 
         if ($port === null) {
             return $address->status === Status::Active ? [$this->unpatched($jack)] : [];
@@ -165,35 +170,56 @@ final class CablingDeviations
 
     /**
      * The deviations of a port of a device: its cord leads to a panel in
-     * another room, or an address plugged into the jack of its panel port
-     * is of a VLAN it does not carry.
+     * another room, or an address plugged into the jack it serves is of a
+     * VLAN it does not carry.
      *
      * @return list<Deviation>
      */
-    public function ofPort(Port $port): array
+    public function ofPort(Port $port, ?CablingMap $map = null): array
     {
         $cord = $port->patchCord;
+        $deviations = [];
 
-        if ($cord === null) {
-            return [];
+        if ($cord !== null) {
+            $cord->setRelation('port', $port);
+            $deviations = $this->ofCord($cord);
         }
 
-        $cord->setRelation('port', $port);
-        $jack = $cord->panelPort->jack;
+        foreach (self::jackServedBy($port, $map)->ipAddresses ?? [] as $address) {
+            $deviation = $this->vlanNotCarried($address, $port);
 
-        $deviations = $this->ofCord($cord);
-
-        if ($jack !== null) {
-            foreach ($jack->ipAddresses as $address) {
-                $deviation = $this->vlanNotCarried($address, $port);
-
-                if ($deviation !== null) {
-                    $deviations[] = $deviation;
-                }
+            if ($deviation !== null) {
+                $deviations[] = $deviation;
             }
         }
 
         return $deviations;
+    }
+
+    /**
+     * The port of a device that serves a jack.
+     */
+    private static function servedBy(Jack $jack, ?CablingMap $map): ?Port
+    {
+        return $map === null ? $jack->panelPort?->cord?->port : $map->servedBy($jack);
+    }
+
+    /**
+     * The jack a port of a device serves: the one on the very port of the
+     * panel it is patched to, as it was read with the port, or the one at
+     * the end of its path.
+     */
+    private static function jackServedBy(Port $port, ?CablingMap $map): ?Jack
+    {
+        $direct = $port->patchCord?->panelPort->jack;
+
+        if ($map === null) {
+            return $direct;
+        }
+
+        $jack = $map->fromPort($port)?->servedJack();
+
+        return $direct !== null && $jack?->id === $direct->id ? $direct : $jack;
     }
 
     /**
@@ -339,9 +365,9 @@ final class CablingDeviations
      *
      * @return list<Deviation>
      */
-    private function ofJackAddresses(Jack $jack): array
+    private function ofJackAddresses(Jack $jack, ?CablingMap $map): array
     {
-        $port = $jack->panelPort?->cord?->port;
+        $port = self::servedBy($jack, $map);
 
         if ($port === null) {
             return $jack->ipAddresses->contains(fn (IpAddress $address): bool => $address->status === Status::Active)

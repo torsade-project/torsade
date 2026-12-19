@@ -135,8 +135,8 @@ final class PhysicalDiagram
         $lines = $this->lines($links, $linkDeviations);
 
         // The cabling drawn is the one of the panels of the site.
-        $pairs = array_values(array_filter($map->pairs(), fn (array $pair): bool => self::onSite($pair['panel_port'], $site)));
-        $addressed = array_values(array_filter($map->addressed(), fn (array $one): bool => self::onSite($one['panel_port'], $site)));
+        $pairs = array_values(array_filter($map->pairs(), fn (array $pair): bool => self::isDrawn($pair['path'], $site)));
+        $addressed = array_values(array_filter($map->addressed(), fn (array $one): bool => self::isDrawn($one['path'], $site)));
 
         // The devices at an end of a line, and how many links each has:
         // what orders two devices of the same rank.
@@ -208,7 +208,7 @@ final class PhysicalDiagram
             }
 
             if (isset($drawn[$pair['a']->device_id], $drawn[$pair['b']->device_id])) {
-                $cablings[] = ['key' => 'cabling-'.$pair['jack']->id, 'pair' => $pair, 'link' => null];
+                $cablings[] = ['key' => 'cabling-'.$pair['path']->jacks()[0]->id, 'pair' => $pair, 'link' => null];
             }
         }
 
@@ -263,8 +263,8 @@ final class PhysicalDiagram
             array_push($diagramLinks, ...$this->segments(
                 $cabling['key'],
                 $patched,
-                $pair['panel_port'],
-                $pair['jack'],
+                $pair['path']->panelPorts()[0],
+                $pair['path']->jacks()[0],
                 [$plugged],
                 $degree,
                 [
@@ -294,7 +294,7 @@ final class PhysicalDiagram
             array_push($diagramLinks, ...$this->segments(
                 'addressed-'.$one['jack']->id,
                 $patched,
-                $one['panel_port'],
+                $one['path']->panelPorts()[0],
                 $one['jack'],
                 array_map(fn (Device $device): array => ['device' => $device, 'port' => null], $devices),
                 $degree,
@@ -404,8 +404,8 @@ final class PhysicalDiagram
      * other, a port and the devices cabled to it by their address.
      *
      * @param  array<int, Device>  $drawn
-     * @param  list<array{a: Port, b: Port, panel_port: PatchPanelPort, jack: Jack, state: string, links: list<Link>}>  $pairs
-     * @param  list<array{port: Port, panel_port: PatchPanelPort, jack: Jack, devices: list<Device>}>  $addressed
+     * @param  list<array{a: Port, b: Port, path: CabledPath, state: string, links: list<Link>}>  $pairs
+     * @param  list<array{port: Port, path: CabledPath, jack: Jack, devices: list<Device>}>  $addressed
      * @param  Collection<int, Device>  $siteDevices
      * @return array<int, Device>
      */
@@ -488,7 +488,7 @@ final class PhysicalDiagram
         $above = $upper === $patched;
 
         $ends = [self::endName($patched), implode(', ', array_map(fn (array $end): string => self::endName($end), $plugged))];
-        $through = CablingMap::through($panelPort, $jack);
+        $through = $panelPort->name().' › '.$jack->label;
         $order = $above
             ? [$patched['device']->name, $patched['port']['name'], $plugged[0]['device']->name, $plugged[0]['port']['name'] ?? '']
             : [$plugged[0]['device']->name, $plugged[0]['port']['name'] ?? '', $patched['device']->name, $patched['port']['name']];
@@ -576,7 +576,7 @@ final class PhysicalDiagram
         $paths = [];
 
         foreach ($links as $link) {
-            $path = $map->pathOf($link);
+            $path = $map->throughOf($link);
 
             if ($path === null) {
                 continue;
@@ -587,7 +587,7 @@ final class PhysicalDiagram
             $paths[] = (string) __(':near ↔ :far through :path', [
                 'near' => $near->name,
                 'far' => $far->name,
-                'path' => $path['panel_port']['name'].' › '.$path['jack']['label'],
+                'path' => $path,
             ]);
         }
 
@@ -595,11 +595,12 @@ final class PhysicalDiagram
     }
 
     /**
-     * Whether a port of a panel is on the site: the cords of its panel are.
+     * Whether a cabled path is drawn: one port of a panel of the site, then
+     * its jack.
      */
-    private static function onSite(PatchPanelPort $panelPort, Site $site): bool
+    private static function isDrawn(CabledPath $path, Site $site): bool
     {
-        return $panelPort->panel->room->floor->building->site_id === $site->id;
+        return ! $path->isLong() && $path->jacks() !== [] && $path->panelPorts()[0]->panel->siteId() === $site->id;
     }
 
     /**
