@@ -217,6 +217,26 @@ class DateColumnsUpgradeTest extends TestCase
         $this->assertDatesAreThoseWritten();
     }
 
+    public function test_a_simulation_changes_nothing(): void
+    {
+        $former = $this->definitions();
+
+        $this->artisan('migrate', ['--pretend' => true])->assertSuccessful();
+
+        $this->assertSame($former, $this->definitions());
+
+        $this->artisan('migrate')->assertSuccessful();
+
+        $converted = $this->definitions();
+
+        // The conversion among them, with any later migration.
+        $steps = DB::table('migrations')->where('migration', '>=', self::MIGRATION)->count();
+        $this->artisan('migrate:rollback', ['--pretend' => true, '--step' => $steps])->assertSuccessful();
+
+        $this->assertSame($converted, $this->definitions());
+        $this->assertNotSame($former, $converted);
+    }
+
     public function test_only_the_type_of_the_dates_changes(): void
     {
         Schema::create('precise_dates', function (Blueprint $table): void {
@@ -225,10 +245,6 @@ class DateColumnsUpgradeTest extends TestCase
         });
 
         $former = $this->definitions();
-
-        $this->artisan('migrate:rollback', ['--pretend' => true, '--step' => 1]);
-        $this->artisan('migrate', ['--pretend' => true])->assertSuccessful();
-        $this->assertSame($former, $this->definitions());
 
         $conversion = new DateColumnConversion(DB::connection(), '+01:00');
         $conversion->toDateTime();
