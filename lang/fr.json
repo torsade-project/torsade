@@ -826,6 +826,7 @@
     "No entry": "Aucune entrée",
     "No entry matches these filters.": "Aucune entrée ne correspond à ces filtres.",
     "No entry was deleted: :variable must be a whole number of days from :min to :max, or be left empty for :default.": "Aucune entrée n'a été supprimée : :variable doit être un nombre entier de jours, de :min à :max, ou rester vide pour :default.",
+    "No entry was deleted: this command is disabled. Use :command, which applies the retention period set by :variable.": "Aucune entrée n'a été supprimée : cette commande est désactivée. Utilisez :command, qui applique la durée de conservation réglée par :variable.",
     "No floor in this building yet.": "Aucun étage dans ce bâtiment pour le moment.",
     "No free address left in this subnet.": "Il ne reste aucune adresse libre dans ce sous-réseau.",
     "No free space left in this block.": "Plus d'espace libre dans ce bloc.",

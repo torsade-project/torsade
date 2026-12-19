@@ -9,7 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Upgrading from 0.21.1 runs no migration. It installs and turns on the timer that deletes, each night, the entries of the activity log older than 365 days: the first night deletes every entry already past that age. To keep them longer, up to 1095 days, set `ACTIVITY_LOG_RETENTION_DAYS` in `/etc/torsade/torsade.env` **before** the update, which refuses to start with a value that is not valid. The backup the update makes first still holds every entry, until it is deleted like the others after `KEEP_DAYS` days, 14 by default: copy it elsewhere to keep it longer.
+Upgrading from 0.21.1 converts the dates of the database: every `TIMESTAMP` column becomes a `DATETIME` one that holds the time in UTC. Each date stays the one the application showed. The conversion runs in maintenance and takes a few seconds, more with a very long activity log. The backup the update makes first keeps the former format, like any backup made before 0.22.0: restore it on a machine set to the time zone of the one it comes from, otherwise all its dates stay shifted by the difference between the two.
+
+The update also installs and turns on the timer that deletes, each night, the entries of the activity log older than 365 days: the first night deletes every entry already past that age. To keep them longer, up to 1095 days, set `ACTIVITY_LOG_RETENTION_DAYS` in `/etc/torsade/torsade.env` **before** the update, which refuses to start with a value that is not valid. The backup the update makes first still holds every entry, until it is deleted like the others after `KEEP_DAYS` days, 14 by default: copy it elsewhere to keep it longer.
 
 ### Added
 
@@ -21,9 +23,14 @@ Upgrading from 0.21.1 runs no migration. It installs and turns on the timer that
 - An update turns on the timers that its version brings; one that was already there and that the administrator turned off stays off. `torsade-restore --release` takes away the timers that the version it goes back to does not have.
 - For contributors: the development and the CI run on Node.js 26 (`^26.0.0`), which receives security fixes until the end of April 2029, instead of Node.js 22, which stops receiving them at the end of April 2027. A server still needs no Node.js.
 
+### Fixed
+
+- The dates no longer depend on the time zone of the machine. On one that is not in UTC, MariaDB refused every write during one hour each year, when the clocks go forward: in Paris, from 4:00 to 5:00 on the last Sunday of March. A backup restored on a machine of another time zone also came back with all its dates shifted.
+
 ### Security
 
 - The three services that the timers of Torsade start, `torsade-backup`, `torsade-purge-activity` and `torsade-purge-health-cache`, are confined by systemd: none of the privileges of root, but, for the backup, the one to read and delete files whoever owns them; a read-only file system but for what each one writes; no network, devices, kernel settings nor home folders; private temporary folders; the system calls of an ordinary service only. An update rewrites these services. Those of Debian (PHP-FPM, Nginx, MariaDB) are not changed. `documentation/administration/securite.md` says what is restricted and how to see it, with `systemd-analyze security`.
+- The command `activitylog:clean`, which comes with the package of the activity log, is disabled: with `--days=1`, it would have deleted almost the whole log and left no trace of it. Whatever it is given, it now deletes nothing, fails and points to `torsade:purge-activity`, the only purge.
 
 ## [0.21.1] - 2026-12-17
 

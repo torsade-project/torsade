@@ -4,6 +4,7 @@
 
 namespace App\Providers;
 
+use App\Console\Commands\CleanActivityLogCommand;
 use App\Models\IpRange;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Spatie\Activitylog\Commands\CleanActivitylogCommand as CleanActivityLogCommandOfThePackage;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -27,7 +29,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // The package of the activity log registers a command that would
+        // delete its entries whatever the retention period: wherever the
+        // console asks for it, it gets the one that refuses.
+        $this->app->bind(CleanActivityLogCommandOfThePackage::class, CleanActivityLogCommand::class);
     }
 
     /**
