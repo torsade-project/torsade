@@ -61,7 +61,7 @@ Pour un `admin` seulement : les dix dernières entrées du journal, présentées
 
 Rôle : `reader`, `editor` ou `admin`.
 
-Une seule recherche, depuis l'en-tête de chaque page et depuis l'accueil, porte sur tout ce qui documente le réseau : sites et lieux, VLAN, catalogue des VLAN, blocs d'adressage, sous-réseaux, adresses IP, équipements, ports, prises, panneaux de brassage et modèles d'équipement. Elle ne cherche jamais dans les comptes ni dans le journal. Elle ne fait que lire : rien n'est écrit au journal.
+Une seule recherche, depuis l'en-tête de chaque page et depuis l'accueil, porte sur tout ce qui documente le réseau : sites et lieux, VLAN, catalogue des VLAN, blocs d'adressage, sous-réseaux, adresses IP, équipements, ports, prises, panneaux de brassage, rocades et modèles d'équipement. Elle ne cherche jamais dans les comptes ni dans le journal. Elle ne fait que lire : rien n'est écrit au journal.
 
 ### Ce que la recherche comprend
 
@@ -95,6 +95,7 @@ Un texte est cherché sans tenir compte des majuscules ni des accents : `etage` 
 | Ports                | description                                                                              |
 | Prises               | libellé, emplacement, description                                                        |
 | Panneaux de brassage | nom, description                                                                         |
+| Rocades              | nom, description                                                                         |
 | Modèles d'équipement | nom, fabricant, modèle                                                                   |
 
 Quand le texte se trouve dans un champ que le résultat ne montre pas, une description par exemple, le résultat cite ce champ autour du texte trouvé.

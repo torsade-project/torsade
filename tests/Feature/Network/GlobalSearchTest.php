@@ -23,6 +23,7 @@ use App\Models\Subnet;
 use App\Models\User;
 use App\Models\Vlan;
 use App\Services\Network\GlobalSearch;
+use Database\Factories\TrunkFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -556,6 +557,53 @@ class GlobalSearchTest extends NetworkTestCase
 
         // The code of a site is looked into.
         $this->assertSame(['Siège'], $this->labels($this->search('sie'), 'sites'));
+    }
+
+    public function test_a_trunk_is_found_by_its_name_and_its_description_and_leads_to_its_page(): void
+    {
+        $site = Site::factory()->create(['name' => 'Siège']);
+        $building = Building::factory()->create(['site_id' => $site->id, 'name' => 'Bâtiment principal']);
+        $floor = Floor::factory()->create(['building_id' => $building->id, 'name' => 'Rez-de-chaussée', 'level' => 0]);
+        $rack = Room::factory()->technical()->create(['floor_id' => $floor->id, 'name' => 'Local technique']);
+        $closet = Room::factory()->technical()->create(['floor_id' => $floor->id, 'name' => 'Placard']);
+        $first = PatchPanel::factory()->create(['room_id' => $rack->id, 'name' => 'PB-1']);
+        $second = PatchPanel::factory()->create(['room_id' => $closet->id, 'name' => 'PB-2']);
+
+        $riser = TrunkFactory::between($first, $second, ['name' => 'R-2', 'description' => 'Montée du personnel']);
+        TrunkFactory::between($first, $second, ['name' => 'R-10', 'status' => Status::Planned]);
+        TrunkFactory::between($first, $second, ['name' => 'R-1', 'status' => Status::Retired]);
+
+        // By name, in the natural order, the retired one last; its status
+        // agrees with a trunk.
+        $response = $this->search('r-');
+        $items = $this->group($response, 'trunks')['items'];
+
+        $this->assertSame('Rocades', $this->group($response, 'trunks')['label']);
+        $this->assertSame(['R-2', 'R-10', 'R-1'], $this->labels($response, 'trunks'));
+        $this->assertSame([null, 'Prévue', 'Retirée'], array_column($items, 'status_label'));
+
+        // The site, then the two panels, each with its room.
+        $this->assertSame('trunk', $items[0]['type']);
+        $this->assertSame(
+            ['Siège', 'Bâtiment principal › Rez-de-chaussée › Local technique › PB-1', 'Bâtiment principal › Rez-de-chaussée › Placard › PB-2'],
+            array_map(fn (array $segments): string => implode('', array_column($segments, 'text')), $items[0]['context']),
+        );
+        $this->assertSame(route('trunks.show', $riser), $items[0]['url']);
+
+        // By its description, which is quoted; not by a panel it ends on.
+        $found = $this->search('montée du');
+
+        $this->assertSame(['trunks'], $this->groupKeys($found));
+        $this->assertSame('Description', $this->group($found, 'trunks')['items'][0]['excerpt']['field']);
+        $this->assertSame(['panels'], $this->groupKeys($this->search('PB-2')));
+
+        // Its name typed whole, it comes first; otherwise after the panels,
+        // before the templates of devices.
+        $second->update(['description' => 'Arrivée de R-2']);
+        DeviceTemplate::factory()->create(['name' => 'Modèle R-2']);
+
+        $this->assertSame(['trunks', 'panels', 'templates'], $this->groupKeys($this->search('r-2')));
+        $this->assertSame(['panels', 'trunks', 'templates'], $this->groupKeys($this->search('-2')));
     }
 
     public function test_in_a_group_an_exact_match_comes_first_then_a_start_then_a_match_anywhere_the_retired_last(): void

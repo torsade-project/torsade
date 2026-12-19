@@ -15,6 +15,7 @@ import {
     Plug,
     Rows3,
     Server,
+    Spline,
 } from '@lucide/vue';
 import type { Component } from 'vue';
 import SearchSegments from '@/components/search/SearchSegments.vue';
@@ -49,6 +50,7 @@ const icons: Record<SearchResultType, Component> = {
     port: Plug,
     jack: EthernetPort,
     panel: PanelTop,
+    trunk: Spline,
     template: LayoutTemplate,
 };
 </script>
