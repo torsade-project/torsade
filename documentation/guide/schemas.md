@@ -67,6 +67,8 @@ Par plusieurs panneaux, chaque rocade et chaque cordon entre panneaux a son prop
 - une rocade : deux traits parallèles, les deux bords de sa gaine, plus épais pour une fibre, avec le nom de la rocade en étiquette ; en tirets si la rocade ou la liaison est prévue. Au survol, elle donne son type de câble et sa catégorie ;
 - un cordon entre panneaux : un trait mixte, un tiret puis un point. Entre deux ports du même panneau, il contourne le panneau.
 
+Au Siège, la liaison montante de `sw-etage-1` `1/1/1` à `sw-coeur-01` `1/1/3` passe ainsi du panneau PB-FO, au rez-de-chaussée, au panneau PB-FO-1, au 1er étage, par la rocade R-01.
+
 Tous les panneaux du chemin sont alors dessinés, chacun dans le cadre de son local. Une rocade que rien ne traverse n'est pas dessinée ; une rocade retirée ne l'est jamais, et coupe le chemin.
 
 Une liaison sans chemin câblé connu reste un trait direct, d'un port à l'autre. Une liaison que le câblage contredit garde aussi son trait direct, avec son écart, et le câblage de son bout se dessine à côté : au Siège, `ap-etage-2` est reliée à `sw-etage-2` `1/0/21`, mais branchée sur la prise C.10, brassée vers `1/0/16`. Le câblage encore en place d'une liaison retirée se dessine avec son écart, comme celui de `ap-atelier-2` sur H.04. Une liaison agrégée reste un seul trait direct, et un panneau qu'elle seule traverse n'est pas dessiné.

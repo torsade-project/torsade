@@ -732,6 +732,18 @@ for (const theme of THEMES) {
             ).toBeVisible();
             await capture(page, theme, 'cabling-panel');
 
+            // The trunks: the list, then the links of one face to face.
+            await page.goto('/trunks');
+            await expect(
+                page.locator('[data-test="trunk-row"]').first(),
+            ).toBeVisible();
+            await capture(page, theme, 'cabling-trunks');
+            await page.getByRole('link', { name: 'R-01', exact: true }).click();
+            await expect(
+                page.locator('[data-test="trunk-path"]').first(),
+            ).toBeVisible();
+            await capture(page, theme, 'cabling-trunk');
+
             await page.goto('/sites');
             await page
                 .getByRole('link', { name: 'Siège', exact: true })

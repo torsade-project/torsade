@@ -158,6 +158,8 @@ La page **Rocades** liste toutes les rocades : nom, site, type de câble et cat�
 
 La page d'une rocade montre ses caractéristiques, puis ses **Liens** face à face, port par port. De chaque côté, la colonne **À l'avant** dit ce qui est brassé sur le port, ou **Non brassé**. La colonne **Chemin** donne le chemin complet qui passe par ce lien, d'un équipement à l'autre, ou jusqu'où il va.
 
+Exemple de la démonstration : la rocade R-01, en fibre multimode OM4, monte du panneau PB-FO, au rez-de-chaussée du Siège, au panneau PB-FO-1, au 1er étage. Elle a douze brins et quatre liens. Le premier porte la liaison montante de `sw-etage-1` : `sw-coeur-01 › 1/1/3 › PB-FO 1 › R-01 › PB-FO-1 1 › sw-etage-1 › 1/1/1`. Les trois autres sont libres des deux côtés.
+
 ### Modifier ou supprimer une rocade
 
 Rôle : `editor` ou `admin`.
@@ -309,7 +311,8 @@ Rôle : `editor` ou `admin`.
 
 Un port d'équipement relié par une liaison à un autre équipement se brasse comme les autres. Dans la liste de la fenêtre, il est suivi de l'équipement et du port en face, comme « 1/1/3 ↔ sw-etage-1 › 1/1/1 » pour le port de remontée de `sw-coeur-01`.
 
-- Vers un port de panneau sans prise, c'est une rocade, comme les fibres du panneau PB-FO du Siège, brassées vers les ports de remontée des switchs de cœur : `sw-coeur-01` `1/1/3` est brassé sur PB-FO 1.
+- Vers un port de panneau où arrive une rocade, la liaison passe par cette rocade. Brassez chaque bout : dans la démonstration, `sw-coeur-01` `1/1/3` est brassé sur PB-FO 1, au rez-de-chaussée du Siège, et `sw-etage-1` `1/1/1` sur PB-FO-1 1, au 1er étage, à l'autre bout de la rocade R-01. Tant qu'un seul bout est brassé, Torsade le signale, et propose de brasser l'autre.
+- Vers un port de panneau où rien n'arrive, le chemin s'arrête là : ce sont, dans la démonstration, les ports 2 et 3 de PB-FO, dont les rocades ne sont pas encore documentées. Ce n'est pas un écart.
 - Vers une prise, la liaison passe par cette prise. Quand l'équipement en face y est branché, le câblage est le chemin physique de la liaison (voir [Le chemin câblé](#le-chemin-câblé)) : dans la démonstration, `sw-etage-1` `1/0/21` est brassé vers B.13, où est branchée la borne `ap-etage-1`, à laquelle il est relié. Quand rien n'est branché sur la prise, Torsade le signale, et propose de brancher le port en face (voir [Repérer les écarts de câblage](#repérer-les-écarts-de-câblage)).
 
 ## Brasser vers un panneau
@@ -463,11 +466,11 @@ Rôle : `reader`, `editor` ou `admin`.
 
 Deux ports sont câblés l'un à l'autre quand un chemin continu mène du premier au second. Le plus simple : le premier est brassé vers une prise sur laquelle le second est branché. `sw-etage-1` `1/0/21` est brassé vers PB-B 13, dont la prise B.13 porte la borne `ap-etage-1`, branchée par son port `eth0`.
 
-Le chemin peut avoir plus d'étapes, dans n'importe quel ordre : il suit les cordons de brassage, les capillaires, les cordons de prise, les rocades et les cordons entre panneaux. D'un cœur à un switch d'étage, il traverse ainsi une rocade, « PB-A 3 › R-01 › PB-B 3 » ; dans un local intermédiaire, un cordon entre panneaux enchaîne deux rocades, « PB-A 3 › R-01 › PB-B 3 › PB-C 7 › R-02 › PB-D 7 ».
+Le chemin peut avoir plus d'étapes, dans n'importe quel ordre : il suit les cordons de brassage, les capillaires, les cordons de prise, les rocades et les cordons entre panneaux. D'un cœur à un switch d'étage, il traverse ainsi une rocade, comme « PB-FO 1 › R-01 › PB-FO-1 1 » dans la démonstration ; dans un local intermédiaire, un cordon entre panneaux enchaîne deux rocades, « PB-A 3 › R-01 › PB-B 3 › PB-C 7 › R-02 › PB-D 7 ».
 
 Torsade ne stocke pas ce chemin : il le déduit de ce qui est déclaré, à chaque affichage.
 
-Quand une liaison relie ces deux ports, le câblage est son chemin physique. La page **Liaisons** l'affiche sous le support de la liaison, « par PB-B 13 › B.13 ». Chaque étape mène à sa page, son lieu dans l'infobulle ; celle d'une rocade donne aussi son type de câble et sa catégorie. Le chemin s'affiche de même sur la page de chaque équipement, et, en entier, sur la page d'une rocade, dans la colonne **Chemin** de chaque lien. Le schéma physique dessine la liaison en deux traits, du switch au port du panneau, puis du panneau à la borne, la prise en étiquette (voir [Schémas](schemas.md)).
+Quand une liaison relie ces deux ports, le câblage est son chemin physique. La page **Liaisons** l'affiche sous le support de la liaison, « par PB-B 13 › B.13 ». Chaque étape mène à sa page, son lieu dans l'infobulle ; celle d'une rocade donne aussi son type de câble et sa catégorie. Le chemin s'affiche de même sur la page de chaque équipement, et, en entier, sur la page d'une rocade, dans la colonne **Chemin** de chaque lien. Le schéma physique dessine la liaison élément par élément : du switch au port du panneau, puis du panneau à la borne, la prise en étiquette ; et un trait par rocade ou par cordon entre panneaux (voir [Schémas](schemas.md#le-câblage-et-les-panneaux)).
 
 Un équipement branché par son adresse, sans cordon de prise, est câblé lui aussi au port brassé vers sa prise, sans port à lui : c'est le cas de l'imprimante `imp-compta`, dont l'adresse `10.10.10.21` est branchée sur B.16. Derrière une prise où un équipement est branché, seul cet équipement est câblé : un poste branché derrière un téléphone ne l'est pas.
 

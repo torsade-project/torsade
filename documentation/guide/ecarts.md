@@ -453,7 +453,7 @@ Où il apparaît : page **Prises**, page de l'équipement (section **Ports**, av
 
 L'écart propose **Brancher**, qui branche le port d'en face sur la prise, quand il est du même site que la prise, que son équipement n'est pas retiré et qu'il n'a encore aucun cordon.
 
-Quand il ne s'applique pas : le port de panneau n'a pas de prise (un panneau de rocade, comme PB-FO dans la démonstration, relie des liaisons sans prise) ; la liaison est retirée.
+Quand il ne s'applique pas : le port de panneau n'a pas de prise (un panneau fibre, comme PB-FO dans la démonstration, reçoit des rocades : voir [Port relié sans brassage](#port-relié-sans-brassage)) ; la liaison est retirée.
 
 ### Port relié sans brassage
 

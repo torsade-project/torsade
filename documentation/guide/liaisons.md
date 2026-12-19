@@ -37,7 +37,7 @@ Le support dit ce qui porte la liaison. La catégorie, imprimée sur la gaine du
 | **DAC (câble direct cuivre)**, **AOC (câble optique actif)**, **Autre** | aucune                                                                    |
 
 - Le champ **Catégorie** ne propose que les catégories du support choisi, et disparaît pour un support qui n'en a pas. Changer de support efface une catégorie qui ne lui correspond plus.
-- Le support et sa catégorie se lisent ensemble partout où la liaison s'affiche : « Fibre multimode OM4 ».
+- Le support et sa catégorie se lisent ensemble partout où la liaison s'affiche : « Fibre multimode OM4 », comme la liaison montante de `sw-etage-1` dans la démonstration.
 - Un DAC est un câble de cuivre aux connecteurs moulés, un AOC une fibre livrée avec ses émetteurs : tous deux vont directement d'un port à un autre, souvent dans la même baie.
 
 ## Relier un port à un autre équipement

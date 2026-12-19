@@ -24,6 +24,7 @@ The update also installs and turns on the timer that deletes, each night, the en
 - The cords between panels: from the front of a port of a patch panel to the front of another port, of the same panel or of another one of the site. They enchain two trunks in a room on the way, or join two jacks; recording them is optional. They are laid one by one or as a series from the page of a panel, "Brasser vers un panneau", and shown on both panels. The front of a port takes one cord, towards a device or towards a panel. A cord between two rooms, or between an RJ45 panel and a fibre one, is a deviation.
 - The search of the documentation finds the trunks by their name and their description, in a group of their own after the patch panels.
 - The connector of a patch panel can be ST or MPO fibre.
+- The demonstration network gains a trunk: in multimode OM4 fibre, between the technical room of the head office and a new fibre panel on its first floor. The uplink of that floor goes through it, patched at both ends.
 
 ### Changed
 
