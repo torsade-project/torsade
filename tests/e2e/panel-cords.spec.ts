@@ -168,6 +168,31 @@ test('a cord between panels is changed, and taken away from either panel', async
         .click();
     await expect(page.getByText('1 cordon supprimé.')).toBeVisible();
     await expect(cell(page, 2)).toHaveAttribute('data-state', 'free');
+
+    // Between two ports of the panel, both ticked: one cord, named once.
+    await page.locator('[data-test="patch-to-panel-4"]').click();
+
+    const laying = page.locator('[data-test="panel-cord-dialog"]');
+
+    await laying
+        .locator('[data-test="panel-cord-panel"]')
+        .selectOption({ label: `${NEAR} — RJ45` });
+    await laying.locator('[data-test="panel-cord-port"]').selectOption('6');
+    await laying.locator('[data-test="save-panel-cord"]').click();
+    await expect(page.getByText('1 port brassé.')).toBeVisible();
+
+    for (const number of [4, 6]) {
+        await page.locator(`[data-test="select-panel-port-${number}"]`).check();
+    }
+
+    await page.locator('[data-test="unpatch-series"]').click();
+    await expect(
+        confirmation(page, 'Débrasser les ports cochés ?'),
+    ).toContainText(`1 cordon sera retiré : ${NEAR} 4 ↔ ${NEAR} 6.`);
+    await confirmation(page, 'Débrasser les ports cochés ?')
+        .getByRole('button', { name: 'Débrasser' })
+        .click();
+    await expect(cell(page, 6)).toHaveAttribute('data-state', 'free');
 });
 
 test('a reader sees no way to patch a port to a panel, and the panels made here are deleted', async ({

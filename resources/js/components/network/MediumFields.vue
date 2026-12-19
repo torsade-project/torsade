@@ -29,12 +29,14 @@ const gradesOf = (value: string): Option[] =>
 
 const grades = computed<Option[]>(() => gradesOf(medium.value));
 
+// The medium chosen is read from what is given: the model still holds the
+// former one until the window has been drawn again.
 const choose = (value: string | number | null | undefined): void => {
-    medium.value = typeof value === 'string' ? value : '';
+    const chosen = typeof value === 'string' ? value : '';
 
-    if (
-        !gradesOf(medium.value).some((option) => option.value === grade.value)
-    ) {
+    medium.value = chosen;
+
+    if (!gradesOf(chosen).some((option) => option.value === grade.value)) {
         grade.value = '';
     }
 };

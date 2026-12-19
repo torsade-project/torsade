@@ -154,6 +154,27 @@ test('a port is linked to a port of another device, and the link is shown on bot
     await expect(near).toContainText('Fibre multimode OM4');
     await expect(near).not.toContainText('Cuivre');
 
+    // Another medium, chosen and saved at once: the grade goes with the
+    // former one, whether the new one has grades or none.
+    for (const [medium, shown] of [
+        ['DAC (câble direct cuivre)', 'DAC (câble direct cuivre)'],
+        ['Fibre multimode', 'Fibre multimode OM4'],
+        ['Cuivre', 'Cuivre'],
+    ]) {
+        await page.locator('[data-test="edit-link-1/1/2"]').click();
+        await edition.getByLabel('Support').selectOption({ label: medium });
+
+        if (medium === 'Fibre multimode') {
+            await grade.selectOption({ label: 'OM4' });
+        }
+
+        await edition.locator('[data-test="save-link-edit"]').click();
+        await expect(edition).toBeHidden();
+        await expect(near).toContainText(shown);
+    }
+
+    await expect(near).not.toContainText('OM4');
+
     // And on the page of the other device, from its side.
     await near.getByRole('link', { name: 'sw-coeur-01', exact: true }).click();
     await expect(

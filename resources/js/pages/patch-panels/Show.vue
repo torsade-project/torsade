@@ -201,12 +201,27 @@ const selectedCords = computed<PanelPort[]>(() =>
 // How many cords a confirmation names at most.
 const CORDS_NAMED = 10;
 
-// The cords about to be taken away, by their two ends: "PB-B 1 ↔
-// sw-etage-1 › 1/0/1", ten at most, then how many more.
+// The cords about to be taken away, each by its two ends, "PB-B 1 ↔
+// sw-etage-1 › 1/0/1": one between two of the ports ticked is there once.
+const doomed = computed<string[]>(() => {
+    const ends = new Map<string, string>();
+
+    for (const port of selectedCords.value) {
+        const key = port.cord
+            ? `device-${port.cord.id}`
+            : `panel-${port.panel_cord?.id}`;
+
+        if (!ends.has(key)) {
+            ends.set(key, `${portName(port)} ↔ ${frontName(port)}`);
+        }
+    }
+
+    return [...ends.values()];
+});
+
+// In a sentence: ten at most, then how many more.
 const doomedCords = computed<string>(() => {
-    const ends = selectedCords.value.map(
-        (port) => `${portName(port)} ↔ ${frontName(port)}`,
-    );
+    const ends = doomed.value;
     const shown = ends.slice(0, CORDS_NAMED).join(', ');
 
     return ends.length > CORDS_NAMED
@@ -216,27 +231,13 @@ const doomedCords = computed<string>(() => {
         : shown;
 });
 
-// How many cords that is: one between two of the ports ticked is taken away
-// once.
-const doomedCount = computed<number>(() => {
-    const ids = new Set(
-        selectedCords.value.map((port) =>
-            port.cord
-                ? `device-${port.cord.id}`
-                : `panel-${port.panel_cord?.id}`,
-        ),
-    );
-
-    return ids.size;
-});
-
 const confirmingSeriesUnpatch = ref<boolean>(false);
 // Kept while the window fades out, so that its words do not change.
 const seriesUnpatchCount = ref<number>(0);
 const seriesUnpatchEnds = ref<string>('');
 
 const askSeriesUnpatch = (): void => {
-    seriesUnpatchCount.value = doomedCount.value;
+    seriesUnpatchCount.value = doomed.value.length;
     seriesUnpatchEnds.value = doomedCords.value;
     confirmingSeriesUnpatch.value = true;
 };
