@@ -110,14 +110,18 @@ final class Links
      *
      * A grade goes with its medium: left out of what is given, the one the
      * link has is kept as long as it is a grade of the medium, and erased
-     * with the change of medium otherwise.
+     * with the change of medium otherwise. The link is read again, and kept
+     * from other changes: the two are always written together, as one person
+     * chose them.
      *
      * @param  LinkData  $data
+     *
+     * @throws ValidationException Messages are keyed by field.
      */
     public function update(Link $link, array $data, Actor $actor): void
     {
-        DB::transaction(function () use ($link, $data, $actor): void {
-            $link->loadMissing('ends.port.device.site');
+        $this->replayingCrossedWrites(function () use ($link, $data, $actor): void {
+            $link = Link::query()->with('ends.port.device.site')->whereKey($link->getKey())->lockForUpdate()->firstOrFail();
 
             $before = $link->auditValues();
 
@@ -125,7 +129,7 @@ final class Links
             $link->save();
 
             $this->log->updated(ActivityEvent::LinkUpdated, $link, $before, $actor);
-        });
+        }, 'medium');
     }
 
     /**

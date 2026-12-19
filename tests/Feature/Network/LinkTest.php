@@ -16,6 +16,8 @@ use App\Models\LinkEnd;
 use App\Models\Port;
 use App\Models\Site;
 use App\Models\User;
+use App\Services\Network\Links;
+use App\Support\Actor;
 use Database\Factories\LinkFactory;
 use Database\Factories\PortFactory;
 use Illuminate\Database\QueryException;
@@ -268,6 +270,24 @@ class LinkTest extends NetworkTestCase
                 ['field' => 'Support', 'old' => 'Fibre multimode', 'new' => 'DAC (câble direct cuivre)'],
                 ['field' => 'Catégorie', 'old' => 'OM4', 'new' => '—'],
             ]));
+    }
+
+    public function test_the_medium_and_the_grade_of_a_link_are_those_of_one_person_never_a_mix(): void
+    {
+        $link = LinkFactory::between($this->near['1/0/1'], $this->far['1/0/1'], ['medium' => LinkMedium::FiberMultimode, 'grade' => CableGrade::Om4]);
+
+        // Read by an editor, then changed by another one before the first
+        // one's change is written.
+        $read = Link::query()->findOrFail($link->id);
+        Link::query()->whereKey($link->id)->update(['medium' => 'copper', 'grade' => null]);
+
+        app(Links::class)->update($read, ['medium' => 'fiber_multimode', 'grade' => 'om3', 'status' => 'active'], Actor::console());
+
+        $this->assertSame([LinkMedium::FiberMultimode, CableGrade::Om3], [$link->refresh()->medium, $link->grade]);
+        $this->assertSame(
+            ['old' => ['medium' => 'copper', 'grade' => null], 'attributes' => ['medium' => 'fiber_multimode', 'grade' => 'om3']],
+            $this->lastEntry(ActivityEvent::LinkUpdated)->attribute_changes?->toArray(),
+        );
     }
 
     public function test_the_pages_name_the_medium_with_its_grade_and_offer_the_grades_of_each_medium(): void

@@ -9,6 +9,7 @@ use App\Enums\DeviceType;
 use App\Enums\PanelConnector;
 use App\Enums\PortMode;
 use App\Enums\Status;
+use App\Models\Activity;
 use App\Models\Building;
 use App\Models\Device;
 use App\Models\DeviceMember;
@@ -25,8 +26,10 @@ use App\Models\User;
 use App\Models\Vlan;
 use Database\Factories\PatchCordFactory;
 use Database\Factories\PortFactory;
+use Illuminate\Database\QueryException;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
+use PDOException;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -315,6 +318,52 @@ class PatchPanelTest extends NetworkTestCase
 
         $this->assertSame('Bâtiment principal › Rez-de-chaussée › Local technique › PB-A (Siège)', $deleted->getProperty('label'));
         $this->assertSame(24, ($deleted->attribute_changes?->toArray() ?? [])['old']['port_count']);
+    }
+
+    /**
+     * Make the database give up the entry of the activity log of an event a
+     * number of times, as it does for one of two writes that cross.
+     *
+     * @return \Closure(): int How many times it did.
+     */
+    private function crossing(ActivityEvent $event, int $times): \Closure
+    {
+        $given = 0;
+
+        Activity::creating(function (Activity $entry) use (&$given, $event, $times): void {
+            if ($given < $times && $entry->event === $event->value) {
+                $given++;
+
+                throw new QueryException('mariadb', 'select * from trunk_link_ends for update', [], new PDOException('SQLSTATE[HY000]: General error: 1020 Record has changed since last read in table \'trunk_link_ends\'; try restarting transaction'));
+            }
+        });
+
+        return function () use (&$given): int {
+            return $given;
+        };
+    }
+
+    public function test_a_change_or_a_deletion_given_up_for_a_crossing_write_is_replayed_then_told_in_words(): void
+    {
+        $panel = PatchPanel::factory()->create(['room_id' => $this->rack->id, 'name' => 'PB-A', 'port_count' => 24]);
+        $told = "L'enregistrement a croisé une autre modification : réessayez.";
+        $delete = fn (): TestResponse => $this->actingAs($this->editor)->delete(route('patch-panels.destroy', $panel));
+
+        // Twice given up, then written, once.
+        $changes = $this->crossing(ActivityEvent::PatchPanelUpdated, 2);
+
+        $this->update($panel, ['port_count' => 12])->assertSessionHasNoErrors();
+
+        $this->assertSame([2, 12, 12, 1], [$changes(), $panel->refresh()->port_count, $panel->ports()->count(), $this->countEntries(ActivityEvent::PatchPanelUpdated)]);
+
+        // Given up at every attempt: a message, and nothing changed.
+        $this->crossing(ActivityEvent::PatchPanelUpdated, PHP_INT_MAX);
+        $this->crossing(ActivityEvent::PatchPanelDeleted, PHP_INT_MAX);
+
+        $this->assertRefused($this->update($panel, ['port_count' => 6]), 'port_count', $told);
+        $this->assertRefused($delete(), 'panel', $told);
+
+        $this->assertSame([12, 12], [$panel->refresh()->port_count, $panel->ports()->count()]);
     }
 
     public function test_a_room_that_holds_a_panel_is_not_deleted(): void

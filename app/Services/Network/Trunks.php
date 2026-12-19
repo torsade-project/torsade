@@ -149,8 +149,18 @@ final class Trunks
         return $this->replayingCrossedWrites(function () use ($trunk, $firstPortA, $firstPortB, $quantity, $actor): int {
             $trunk = Trunk::query()->with(self::LOGGED)->whereKey($trunk->getKey())->lockForUpdate()->firstOrFail();
 
-            $near = $this->freePorts($trunk->panelA, $firstPortA, $quantity, 'first_port_a');
-            $far = $this->freePorts($trunk->panelB, $firstPortB, $quantity, 'first_port_b');
+            // The two panels, locked in one order: neither loses ports until
+            // the links are written, and their numbers of ports are those of
+            // now.
+            $panels = PatchPanel::query()
+                ->with('room.floor.building')
+                ->whereKey([$trunk->panel_a_id, $trunk->panel_b_id])
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            $near = $this->freePorts($panels->findOrFail($trunk->panel_a_id), $firstPortA, $quantity, 'first_port_a');
+            $far = $this->freePorts($panels->findOrFail($trunk->panel_b_id), $firstPortB, $quantity, 'first_port_b');
 
             $told = [];
 

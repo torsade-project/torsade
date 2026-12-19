@@ -424,6 +424,58 @@ class TrunkTest extends NetworkTestCase
         $this->assertModelMissing($this->far);
     }
 
+    public function test_a_port_in_use_tells_its_cord_and_its_trunk_at_once(): void
+    {
+        TrunkFactory::between($this->near, $this->far, ['name' => 'R-01'], [10 => 1]);
+
+        $device = Device::factory()->create(['site_id' => $this->office->id, 'name' => 'sw-01']);
+        $ports = PortFactory::series(DeviceMember::factory()->primary()->create(['device_id' => $device->id]), 2);
+
+        PatchCordFactory::between($this->port($this->near, 10), $ports[0]);
+        PatchCordFactory::between($this->port($this->near, 12), $ports[1]);
+
+        $this->assertRefused(
+            $this->actingAs($this->editor)->put(route('patch-panels.update', $this->near), ['name' => 'PB-A', 'port_count' => 9, 'connector' => 'rj45', 'status' => 'active']),
+            'port_count',
+            "Les ports 10, 12 ont une prise ou un cordon : ils ne sont pas retirés. Détachez les prises et retirez les cordons d'abord, ou gardez plus de ports. Le port 10 (R-01) porte un lien de rocade : il n'est pas retiré. Retirez d'abord ce lien de sa rocade, ou gardez plus de ports.",
+        );
+        $this->assertRefused(
+            $this->actingAs($this->editor)->delete(route('patch-panels.destroy', $this->near)),
+            'panel',
+            "Les ports 10, 12 de ce panneau ont une prise ou un cordon : détachez les prises et retirez les cordons d'abord. La rocade R-01 aboutit à ce panneau : supprimez-la d'abord, ou donnez-lui un autre panneau.",
+        );
+
+        $this->assertModelExists($this->near);
+    }
+
+    public function test_a_panel_that_loses_ports_while_a_series_is_being_written_refuses_the_whole_series(): void
+    {
+        $trunk = TrunkFactory::between($this->near, $this->far, ['name' => 'R-01']);
+
+        // Once the trunk is read with its first panel, that panel goes from
+        // 12 ports to 8, as another editor would do it.
+        $shrunk = false;
+
+        Building::retrieved(function () use (&$shrunk): void {
+            if (! $shrunk) {
+                $shrunk = true;
+
+                PatchPanelPort::query()->where('patch_panel_id', $this->near->id)->where('number', '>', 8)->delete();
+                PatchPanel::query()->whereKey($this->near->id)->update(['port_count' => 8]);
+            }
+        });
+
+        try {
+            app(Trunks::class)->addLinks($trunk, 6, 1, 5, Actor::console());
+            $this->fail('The series was written.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(['first_port_a' => ['La série finirait sur le port 10 de PB-A, au-delà de son dernier port, le 8.']], $exception->errors());
+        }
+
+        $this->assertTrue($shrunk);
+        $this->assertSame(0, TrunkLink::query()->count());
+    }
+
     public function test_a_jack_is_not_cabled_to_a_port_that_has_a_link_of_a_trunk(): void
     {
         TrunkFactory::between($this->near, $this->far, ['name' => 'R-01'], [5 => 1, 6 => 2]);
