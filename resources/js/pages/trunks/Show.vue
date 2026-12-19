@@ -263,45 +263,61 @@ const confirmRemoval = (): void => {
                     :aria-label="$t('Links (of a trunk)')"
                 >
                     <thead>
+                        <!-- Each panel above its ports and what is at their
+                             front: the two sides of the trunk, face to
+                             face. -->
                         <tr>
-                            <th v-if="canEdit" scope="col" class="w-9">
+                            <th
+                                v-if="canEdit"
+                                scope="col"
+                                rowspan="2"
+                                class="w-9"
+                            >
                                 <span class="sr-only">{{
                                     $t('Selection')
                                 }}</span>
                             </th>
-                            <template
+                            <th
                                 v-for="panel in trunk.panels"
                                 :key="panel.id"
+                                scope="colgroup"
+                                colspan="2"
+                                class="align-top whitespace-normal"
                             >
-                                <th scope="col" class="align-top">
-                                    <Link
-                                        :href="showPanel(panel.id)"
-                                        class="link font-mono"
-                                        >{{ panel.name }}</Link
-                                    >
-                                    <div
-                                        class="text-note font-normal text-muted-foreground"
-                                    >
-                                        {{ panel.place }}
-                                    </div>
-                                </th>
-                                <th scope="col" class="align-top">
-                                    {{ $t('At the front') }}
-                                </th>
-                            </template>
-                            <th scope="col" class="align-top">
+                                <Link
+                                    :href="showPanel(panel.id)"
+                                    class="link font-mono"
+                                    >{{ panel.name }}</Link
+                                >
+                                <div
+                                    class="text-note font-normal text-muted-foreground"
+                                >
+                                    {{ panel.place }}
+                                </div>
+                            </th>
+                            <th scope="col" rowspan="2" class="align-bottom">
                                 {{ $t('Path') }}
                             </th>
-                            <th scope="col" class="align-top">
+                            <th scope="col" rowspan="2" class="align-bottom">
                                 {{ $t('Deviations') }}
                             </th>
                             <th
                                 v-if="canEdit"
                                 scope="col"
-                                class="text-right align-top"
+                                rowspan="2"
+                                class="text-right align-bottom"
                             >
                                 {{ $t('Actions') }}
                             </th>
+                        </tr>
+                        <tr>
+                            <template
+                                v-for="panel in trunk.panels"
+                                :key="panel.id"
+                            >
+                                <th scope="col">{{ $t('Port') }}</th>
+                                <th scope="col">{{ $t('At the front') }}</th>
+                            </template>
                         </tr>
                     </thead>
                     <tbody>
@@ -334,11 +350,11 @@ const confirmRemoval = (): void => {
                                 >
                                     {{ end.name }}
                                 </td>
-                                <td class="min-w-44" data-test="trunk-front">
+                                <td class="min-w-32" data-test="trunk-front">
                                     <PanelPortFront :front="end.front" />
                                 </td>
                             </template>
-                            <td class="min-w-60" data-test="trunk-path">
+                            <td class="min-w-48" data-test="trunk-path">
                                 <template v-if="link.path">
                                     <template v-if="link.path.from">
                                         <PanelPortFront
@@ -363,7 +379,7 @@ const confirmRemoval = (): void => {
                                     $t('Not patched')
                                 }}</span>
                             </td>
-                            <td class="min-w-44">
+                            <td class="min-w-36">
                                 <Deviation
                                     :deviations="link.deviations"
                                     compact
