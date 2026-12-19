@@ -358,6 +358,18 @@ export const buildGraph = (
                                   measure(label.text, label.font) +
                                   SIZES.edgeLabelPaddingX * 2,
                               height: SIZES.edgeLabelHeight,
+                              // Halfway, a label takes a row of its own in
+                              // the frame that holds both ends: a trunk
+                              // between two floors would push one of them
+                              // below all the others. Its name goes by the
+                              // port it arrives at.
+                              ...(link.segment === 'trunk'
+                                  ? {
+                                        layoutOptions: {
+                                            'elk.edgeLabels.placement': 'HEAD',
+                                        },
+                                    }
+                                  : {}),
                           },
                       ],
         };

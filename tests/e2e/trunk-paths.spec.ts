@@ -197,7 +197,9 @@ test('the physical diagram draws the trunk between its two panels, placed by han
     // One line for the trunk, named by it, between the two cords.
     await expect(line).toHaveCount(1);
     await expect(line).toHaveAttribute('data-segment', 'trunk');
-    await expect(line.locator('[data-test="trunk-label"]')).toHaveText(TRUNK);
+    await expect(diagram.locator('[data-test="trunk-label"]')).toHaveText(
+        TRUNK,
+    );
     await expect(line.locator('title')).toContainText(
         `Rocade ${TRUNK} — Cuivre Cat. 6A`,
     );

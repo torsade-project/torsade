@@ -274,6 +274,13 @@ const places = computed(() =>
     [...(laid.value?.places ?? [])].sort((a, b) => a.depth - b.depth),
 );
 
+// The lines that have a name, with where it goes.
+const labelled = computed(() =>
+    (laid.value?.links ?? []).flatMap((link) =>
+        link.label === null ? [] : [{ ...link, label: link.label }],
+    ),
+);
+
 const points = (link: LaidLink): string =>
     link.points.map((point) => `${point.x},${point.y}`).join(' ');
 
@@ -444,39 +451,46 @@ defineExpose({
                     :stroke-width="lineWidths(link.link).between"
                     stroke-linejoin="round"
                 />
-                <g v-if="link.label !== null">
-                    <rect
-                        :x="link.label.x"
-                        :y="link.label.y"
-                        :width="link.label.width"
-                        :height="link.label.height"
-                        rx="4"
-                        class="fill-card stroke-border"
-                        stroke-width="1"
-                    />
-                    <!-- The jack or the trunk, in the technical font, or the
-                         aggregates of the link. -->
-                    <text
-                        :x="link.label.x + link.label.width / 2"
-                        :y="link.label.y + link.label.height / 2 + 4"
-                        text-anchor="middle"
-                        class="fill-foreground"
-                        :class="
-                            link.link.label === null
-                                ? 'font-mono text-[11px]'
-                                : 'font-sans text-[12px]'
-                        "
-                        :data-test="
-                            link.link.trunk !== undefined
-                                ? 'trunk-label'
-                                : link.link.label === null
-                                  ? 'jack-label'
-                                  : undefined
-                        "
-                    >
-                        {{ lineLabel(link.link)?.text }}
-                    </text>
-                </g>
+            </g>
+
+            <!-- Their names above all the lines: none crosses a name. -->
+            <g
+                v-for="link in labelled"
+                :key="`label-${link.link.key}`"
+                :data-link-label="link.link.key"
+            >
+                <title>{{ linkTitle(link) }}</title>
+                <rect
+                    :x="link.label.x"
+                    :y="link.label.y"
+                    :width="link.label.width"
+                    :height="link.label.height"
+                    rx="4"
+                    class="fill-card stroke-border"
+                    stroke-width="1"
+                />
+                <!-- The jack or the trunk, in the technical font, or the
+                     aggregates of the link. -->
+                <text
+                    :x="link.label.x + link.label.width / 2"
+                    :y="link.label.y + link.label.height / 2 + 4"
+                    text-anchor="middle"
+                    class="fill-foreground"
+                    :class="
+                        link.link.label === null
+                            ? 'font-mono text-[11px]'
+                            : 'font-sans text-[12px]'
+                    "
+                    :data-test="
+                        link.link.trunk !== undefined
+                            ? 'trunk-label'
+                            : link.link.label === null
+                              ? 'jack-label'
+                              : undefined
+                    "
+                >
+                    {{ lineLabel(link.link)?.text }}
+                </text>
             </g>
 
             <!-- The devices and the panels, each a link to its page, in the
