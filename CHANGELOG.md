@@ -30,6 +30,7 @@ The update also installs and turns on the timer that deletes, each night, the en
 ### Security
 
 - The three services that the timers of Torsade start, `torsade-backup`, `torsade-purge-activity` and `torsade-purge-health-cache`, are confined by systemd: none of the privileges of root, but, for the backup, the one to read and delete files whoever owns them; a read-only file system but for what each one writes; no network, devices, kernel settings nor home folders; private temporary folders; the system calls of an ordinary service only. An update rewrites these services. Those of Debian (PHP-FPM, Nginx, MariaDB) are not changed. `documentation/administration/securite.md` says what is restricted and how to see it, with `systemd-analyze security`.
+- The command `activitylog:clean`, which comes with the package of the activity log, is disabled: with `--days=1`, it would have deleted almost the whole log and left no trace of it. Whatever it is given, it now deletes nothing, fails and points to `torsade:purge-activity`, the only purge.
 
 ## [0.21.1] - 2026-12-17
 
