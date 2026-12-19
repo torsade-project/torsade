@@ -54,13 +54,20 @@ Les liaisons entre deux agrégats forment un seul trait. Il part, de chaque côt
 
 ### Le câblage et les panneaux
 
-Une connexion dont le chemin câblé est connu se dessine en deux traits : du port de l'équipement au port du panneau, puis du port du panneau à l'équipement branché, la prise en étiquette sur ce second trait. C'est le cas :
+Une connexion dont le chemin câblé est connu se dessine élément par élément. Par un seul panneau, ce sont deux traits : du port de l'équipement au port du panneau, puis du port du panneau à l'équipement branché, la prise en étiquette sur ce second trait. C'est le cas :
 
 - d'une liaison dont le câblage est le chemin physique : au Siège, la liaison de `sw-etage-1` `1/0/21` à `ap-etage-1` passe par le port 13 du panneau PB-B, puis par la prise B.13 ;
 - d'un câblage sans liaison, dessiné avec son écart, comme `ap-atelier-1` derrière la prise H.03 à l'Atelier ;
 - d'un équipement branché par son adresse, sans port à lui : le second trait arrive au bord de sa boîte, comme pour l'imprimante `imp-compta`, derrière la prise B.16.
 
 Les panneaux traversés sont dessinés dans le cadre de leur local, avec leurs seuls ports utilisés, numérotés : une boîte plus basse qu'un équipement, son nom en police technique et la mention **Panneau**. Chaque port de panneau est un seul carré, où arrivent le trait du côté de la baie et celui du côté du bureau. Un panneau prévu a un contour en pointillés ; un panneau retiré n'apparaît pas, et coupe le chemin. Chaque panneau mène à sa page.
+
+Par plusieurs panneaux, chaque rocade et chaque cordon entre panneaux a son propre trait, d'un port de panneau à l'autre :
+
+- une rocade : deux traits parallèles, les deux bords de sa gaine, plus épais pour une fibre, avec le nom de la rocade en étiquette ; en tirets si la rocade ou la liaison est prévue. Au survol, elle donne son type de câble et sa catégorie ;
+- un cordon entre panneaux : un trait mixte, un tiret puis un point. Entre deux ports du même panneau, il contourne le panneau.
+
+Tous les panneaux du chemin sont alors dessinés, chacun dans le cadre de son local. Une rocade que rien ne traverse n'est pas dessinée ; une rocade retirée ne l'est jamais, et coupe le chemin.
 
 Une liaison sans chemin câblé connu reste un trait direct, d'un port à l'autre. Une liaison que le câblage contredit garde aussi son trait direct, avec son écart, et le câblage de son bout se dessine à côté : au Siège, `ap-etage-2` est reliée à `sw-etage-2` `1/0/21`, mais branchée sur la prise C.10, brassée vers `1/0/16`. Le câblage encore en place d'une liaison retirée se dessine avec son écart, comme celui de `ap-atelier-2` sur H.04. Une liaison agrégée reste un seul trait direct, et un panneau qu'elle seule traverse n'est pas dessiné.
 
@@ -76,9 +83,11 @@ Le rang dépend du type de l'équipement, quel que soit son site : un pare-feu d
 
 ### Légende et résumé
 
-La légende, au-dessus du schéma, montre chaque forme telle qu'elle est dessinée : **Équipement**, **Prévu, ou d'un autre site**, **Poste**, **Panneau**, **Port relié**, **Cuivre ou autre**, **Fibre**, **Liaison prévue**, **Prise**, **Écart**, **Bâtiment, étage ou local**.
+La légende, au-dessus du schéma, montre chaque forme telle qu'elle est dessinée : **Équipement**, **Prévu, ou d'un autre site**, **Poste**, **Panneau**, **Port relié**, **Cuivre ou autre**, **Fibre**, **Liaison prévue**, **Prise**, **Rocade**, **Cordon entre panneaux**, **Écart**, **Bâtiment, étage ou local**.
 
-Le résumé, sous le schéma, compte les équipements, les postes à part, les liaisons et les écarts dessinés, par exemple au Siège « 12 équipements, 1 poste, 12 liaisons, 5 écarts ». Un écart que le câblage d'une liaison répète, à côté de son trait direct, n'est compté qu'une fois.
+Chaque écart est dessiné sur ce qu'il concerne : sur son trait pour une liaison, une rocade ou un cordon entre panneaux ; sur le panneau pour une [boucle de câblage](ecarts.md#boucle-de-câblage), si un autre chemin le fait dessiner.
+
+Le résumé, sous le schéma, compte les équipements, les postes à part, les liaisons et les écarts dessinés, par exemple au Siège « 12 équipements, 1 poste, 12 liaisons, 5 écarts ». Un écart dessiné à plusieurs endroits n'est compté qu'une fois : celui que le câblage d'une liaison répète à côté de son trait direct, ou celui d'une rocade que deux liaisons traversent.
 
 Un site sans rien à dessiner affiche un message à la place du schéma ; un `editor` ou un `admin` y trouve le bouton **Nouvel équipement**. Un site dont les équipements n'ont aucune liaison rappelle qu'une liaison se déclare depuis la page d'un équipement, sur la ligne d'un de ses ports, avec **Relier…** (voir [liaisons](liaisons.md)).
 

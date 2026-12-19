@@ -4,17 +4,21 @@
 
 namespace App\Services\Network;
 
+use App\Enums\CableFamily;
 use App\Enums\DeviceType;
 use App\Enums\LinkMedium;
 use App\Enums\Status;
 use App\Models\Device;
 use App\Models\Jack;
 use App\Models\Link;
+use App\Models\PanelCord;
 use App\Models\PatchPanel;
 use App\Models\PatchPanelPort;
 use App\Models\Port;
 use App\Models\Room;
 use App\Models\Site;
+use App\Models\Trunk;
+use App\Models\TrunkLink;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -32,14 +36,22 @@ use Illuminate\Database\Eloquent\Collection;
  * jack of the site stands at the edge. What is retired is left out.
  *
  * A connection that has a cabled path, a link whose physical path it is, a
- * cabling without a link or a device cabled by its address, is drawn in
- * two segments: from the port of the device to the port of the panel, then
- * from the port of the panel to the device plugged in, the jack naming the
- * second one. The panels it goes through are drawn in the frame of their
- * room, with the ports used only. A link the cabling contradicts keeps its
- * direct line, its cabling drawn beside it. The links between two given
- * aggregates are one direct line, which leaves from a port named by the
- * aggregate on each side; the cabled path of each of them is told with it.
+ * cabling without a link or a device cabled by its address, is drawn one
+ * segment per element of the path: from the port of the device to the port
+ * of the panel; from the port of a panel to the port of another one, for
+ * each link of a trunk, which the name of the trunk tells, and for each cord
+ * between panels; then from the port of the last panel to the device at the
+ * other end, the jack naming the segment when there is one. The panels it
+ * goes through are drawn in the frame of their room, with the ports used
+ * only. A link the cabling contradicts keeps its direct line, its cabling
+ * drawn beside it. The links between two given aggregates are one direct
+ * line, which leaves from a port named by the aggregate on each side; the
+ * cabled path of each of them is told with it.
+ *
+ * Each deviation is on what it is about: those of a link on its line, or on
+ * the first segment of its cabling; those of a trunk and of a cord between
+ * panels on their own segment, with the medium of a link that goes through
+ * a trunk of another kind; a loop, on the panels drawn it goes through.
  *
  * Each connection is read from top to bottom, by the type of its devices
  * whatever their site: from a firewall or a router to a switch, from a
@@ -51,18 +63,20 @@ use Illuminate\Database\Eloquent\Collection;
  * the same data always gives the same diagram.
  *
  * The number of queries does not depend on the number of devices, of
- * links, nor of jacks.
+ * links, of jacks, nor of trunks.
  *
  * @phpstan-type Deviation array{kind: string, reason: string, action?: array<string, int|string>}
  * @phpstan-type DiagramPort array{key: string, name: string}
  * @phpstan-type DiagramDevice array{key: string, id: int, name: string, type: string, type_label: string, end_device: bool, planned: bool, site: array{id: int, name: string}|null, members: int, place: string|null, ports: list<DiagramPort>, deviations: list<Deviation>}
- * @phpstan-type DiagramPanel array{key: string, id: int, name: string, planned: bool, place: string, ports: list<DiagramPort>}
+ * @phpstan-type DiagramPanel array{key: string, id: int, name: string, planned: bool, place: string, ports: list<DiagramPort>, deviations?: list<Deviation>}
+ * @phpstan-type DiagramTrunk array{id: int, name: string, medium_label: string}
  * @phpstan-type DiagramPlace array{key: string, kind: string, name: string, technical: bool, children: list<mixed>}
- * @phpstan-type DiagramLink array{key: string, connection: string, segment: string, source: string, source_port: string|null, target: string, target_port: string|null, ends: array{0: string, 1: string}, label: string|null, jack: string|null, through: string|null, paths: list<string>, links_count: int, medium: string|null, medium_label: string|null, fibre: bool, planned: bool, deviations: list<Deviation>}
+ * @phpstan-type DiagramLink array{key: string, connection: string, segment: string, source: string, source_port: string|null, target: string, target_port: string|null, ends: array{0: string, 1: string}, label: string|null, jack: string|null, through: string|null, paths: list<string>, links_count: int, medium: string|null, medium_label: string|null, fibre: bool, planned: bool, deviations: list<Deviation>, trunk?: DiagramTrunk}
  * @phpstan-type Diagram array{site: array{id: int, name: string, code: string|null}, devices: list<DiagramDevice>, panels: list<DiagramPanel>, places: list<DiagramPlace>, links: list<DiagramLink>, summary: array{devices: int, end_devices: int, undrawn: int, links: int, deviations: int}}
  * @phpstan-type End array{device: Device, port: DiagramPort|null}
- * @phpstan-type Common array{links_count: int, medium: string|null, medium_label: string|null, fibre: bool, planned: bool, deviations: list<Deviation>}
- * @phpstan-type DrawnLink array{key: string, connection: string, segment: string, source: string, source_port: string|null, target: string, target_port: string|null, ends: array{0: string, 1: string}, label: string|null, jack: string|null, through: string|null, paths: list<string>, links_count: int, medium: string|null, medium_label: string|null, fibre: bool, planned: bool, deviations: list<Deviation>, order: list<string>}
+ * @phpstan-type Common array{links_count: int, medium: string|null, medium_label: string|null, fibre: bool, planned: bool}
+ * @phpstan-type Told array{path: list<Deviation>, trunks: array<int, list<Deviation>>}
+ * @phpstan-type DrawnLink array{key: string, connection: string, segment: string, source: string, source_port: string|null, target: string, target_port: string|null, ends: array{0: string, 1: string}, label: string|null, jack: string|null, through: string|null, paths: list<string>, links_count: int, medium: string|null, medium_label: string|null, fibre: bool, planned: bool, deviations: list<Deviation>, trunk?: DiagramTrunk, order: list<string>}
  */
 final class PhysicalDiagram
 {
@@ -92,9 +106,16 @@ final class PhysicalDiagram
     /** The segment between the port of a panel and the device plugged in, named by the jack. */
     public const string OFFICE = 'office';
 
+    /** The segment between the ports of two panels, along a link of a trunk, named by the trunk. */
+    public const string TRUNK = 'trunk';
+
+    /** The segment between two ports of panels, along a cord laid between them. */
+    public const string PANEL_CORD = 'panel_cord';
+
     public function __construct(
         private readonly LinkDeviations $linkDeviations,
         private readonly DiagramDeviceDeviations $deviceDeviations,
+        private readonly CablingDeviations $cablingDeviations,
         private readonly CabledPaths $paths,
     ) {}
 
@@ -208,7 +229,16 @@ final class PhysicalDiagram
             }
 
             if (isset($drawn[$pair['a']->device_id], $drawn[$pair['b']->device_id])) {
-                $cablings[] = ['key' => 'cabling-'.$pair['path']->jacks()[0]->id, 'pair' => $pair, 'link' => null];
+                // Named by its first jack, or else by the first port of a
+                // panel it goes through: one cabling at most goes through
+                // either.
+                $jack = $pair['path']->jacks()[0] ?? null;
+
+                $cablings[] = [
+                    'key' => $jack === null ? 'cabling-port-'.$pair['path']->panelPorts()[0]->id : 'cabling-'.$jack->id,
+                    'pair' => $pair,
+                    'link' => null,
+                ];
             }
         }
 
@@ -250,7 +280,7 @@ final class PhysicalDiagram
             ];
         }
 
-        // The cablings, each in two segments through its panel.
+        // The cablings, each element of their path in a segment.
         foreach ($cablings as $cabling) {
             $pair = $cabling['pair'];
             $link = $cabling['link'];
@@ -260,16 +290,21 @@ final class PhysicalDiagram
             // The link as the lines read it, with its deviations.
             $line = $link === null ? null : array_find($lines, fn (array $one): bool => array_any($one['links'], fn (Link $other): bool => $other->id === $link->id));
 
+            // What a trunk tells of the link is told on the trunk.
+            $onTrunks = $map->mediaOfPair($pair);
+
             array_push($diagramLinks, ...$this->segments(
                 $cabling['key'],
+                $pair['path'],
                 $patched,
-                $pair['path']->panelPorts()[0],
-                $pair['path']->jacks()[0],
                 [$plugged],
                 $degree,
+                $this->ofLink($line === null ? [] : $line['links']),
                 [
-                    ...$this->ofLink($line === null ? [] : $line['links']),
-                    'deviations' => $line === null ? $map->ofPair($pair) : $line['deviations'],
+                    'path' => $line === null
+                        ? $map->ofPair($pair)
+                        : array_values(array_filter($line['deviations'], fn (array $deviation): bool => ! in_array($deviation, array_merge(...array_values($onTrunks)), true))),
+                    'trunks' => $onTrunks,
                 ],
                 $ports,
                 $panels,
@@ -293,12 +328,12 @@ final class PhysicalDiagram
 
             array_push($diagramLinks, ...$this->segments(
                 'addressed-'.$one['jack']->id,
+                $one['path'],
                 $patched,
-                $one['path']->panelPorts()[0],
-                $one['jack'],
                 array_map(fn (Device $device): array => ['device' => $device, 'port' => null], $devices),
                 $degree,
-                [...$this->ofLink([]), 'deviations' => []],
+                $this->ofLink([]),
+                ['path' => [], 'trunks' => []],
                 $ports,
                 $panels,
                 $panelPorts,
@@ -332,6 +367,8 @@ final class PhysicalDiagram
             ];
         }, $devices);
 
+        $panelDeviations = self::loopsOn($map, $panels);
+
         $diagramPanels = array_values(array_map(fn (PatchPanel $panel): array => [
             'key' => 'patch_panel-'.$panel->id,
             'id' => $panel->id,
@@ -339,6 +376,7 @@ final class PhysicalDiagram
             'planned' => $panel->status === Status::Planned,
             'place' => 'room-'.$panel->room_id,
             'ports' => self::sorted($panelPorts[$panel->id] ?? []),
+            ...(isset($panelDeviations[$panel->id]) ? ['deviations' => $panelDeviations[$panel->id]] : []),
         ], $panels));
 
         usort($diagramPanels, fn (array $a, array $b): int => strnatcasecmp($a['name'], $b['name']) ?: $a['id'] <=> $b['id']);
@@ -362,40 +400,73 @@ final class PhysicalDiagram
                 'undrawn' => $undrawn,
                 'links' => count($lines),
                 'deviations' => array_sum(array_map(fn (array $device): int => count($device['deviations']), $diagramDevices))
-                    + self::linkDeviationsCount($diagramLinks),
+                    + self::cablingDeviationsCount($diagramLinks, $diagramPanels),
             ],
         ];
     }
 
     /**
-     * How many deviations the links drawn tell: a cabling that contradicts
-     * a link tells what the direct line of the link already tells, and only
-     * that line counts it. The page lists them the same way.
+     * How many deviations the links and the panels drawn tell. The same one
+     * may be drawn twice and is counted once: a cabling that contradicts a
+     * link tells what the direct line of the link already tells, two links
+     * go through the same trunk, a loop goes through two panels. The page
+     * lists them the same way.
      *
      * @param  list<DrawnLink>  $links
+     * @param  list<DiagramPanel>  $panels
      */
-    private static function linkDeviationsCount(array $links): int
+    private static function cablingDeviationsCount(array $links, array $panels): int
     {
-        $direct = [];
+        $direct = array_filter($links, fn (array $link): bool => $link['segment'] === self::DIRECT);
+        $segments = array_filter($links, fn (array $link): bool => $link['segment'] !== self::DIRECT);
+
         $count = 0;
+        $told = [];
 
-        foreach ($links as $link) {
-            if ($link['segment'] === self::DIRECT) {
-                foreach ($link['deviations'] as $deviation) {
-                    $direct[$deviation['kind'].'|'.$deviation['reason']] = true;
-                }
+        foreach ($direct as $link) {
+            $count += count($link['deviations']);
 
-                $count += count($link['deviations']);
+            foreach ($link['deviations'] as $deviation) {
+                $told[$deviation['kind'].'|'.$deviation['reason']] = true;
             }
         }
 
-        foreach ($links as $link) {
-            if ($link['segment'] !== self::DIRECT) {
-                $count += count(array_filter($link['deviations'], fn (array $deviation): bool => ! isset($direct[$deviation['kind'].'|'.$deviation['reason']])));
+        foreach ([...array_column($segments, 'deviations'), ...array_column($panels, 'deviations')] as $deviations) {
+            foreach ($deviations as $deviation) {
+                $key = $deviation['kind'].'|'.$deviation['reason'];
+
+                if (! isset($told[$key])) {
+                    $told[$key] = true;
+                    $count++;
+                }
             }
         }
 
         return $count;
+    }
+
+    /**
+     * The loops of trunks and of cords that go through the panels drawn, by
+     * panel. A loop leads to no device: only another path draws its panels.
+     *
+     * @param  array<int, PatchPanel>  $panels
+     * @return array<int, list<Deviation>>
+     */
+    private static function loopsOn(CablingMap $map, array $panels): array
+    {
+        $deviations = [];
+
+        foreach ($map->loops() as $loop) {
+            $through = array_unique(array_map(fn (PatchPanelPort $port): int => $port->patch_panel_id, $loop->panelPorts()));
+
+            foreach ($through as $id) {
+                if (isset($panels[$id])) {
+                    $deviations[$id][] = $map->ofLoop($loop);
+                }
+            }
+        }
+
+        return $deviations;
     }
 
     /**
@@ -449,86 +520,199 @@ final class PhysicalDiagram
     }
 
     /**
-     * The segments of a cabling: from the port patched to the port of the
-     * panel, then from the port of the panel to each device plugged in,
-     * named by the jack. They are read from top to bottom as a link is.
-     * The deviations go on the first segment, the jack on the others.
+     * The segments of a cabling, one per element of its path: from the port
+     * it starts from to the port of a panel, from the port of a panel to the
+     * one a trunk or a cord joins it to, then to each device at the other
+     * end. They are read from top to bottom as a link is. A jack names the
+     * segment it is on, a trunk its own.
      *
-     * @param  array{device: Device, port: DiagramPort}  $patched
-     * @param  list<End>  $plugged
+     * The deviations of the cabling go on its first cord, of a device or
+     * between two panels, which nothing names: there is one on every path,
+     * since a jack and a trunk both end at the back of a panel. Those of a
+     * trunk and of a cord between panels go on theirs.
+     *
+     * @param  array{device: Device, port: DiagramPort}  $from
+     * @param  list<End>  $to
      * @param  array<int, int>  $degree
      * @param  Common  $common
+     * @param  Told  $told  The deviations of the cabling, and those each trunk tells of it, by trunk.
      * @param  array<int, array<string, DiagramPort>>  $ports
      * @param  array<int, PatchPanel>  $panels
      * @param  array<int, array<string, DiagramPort>>  $panelPorts
      * @return list<DrawnLink>
      */
-    private function segments(string $key, array $patched, PatchPanelPort $panelPort, Jack $jack, array $plugged, array $degree, array $common, array &$ports, array &$panels, array &$panelPorts): array
+    private function segments(string $key, CabledPath $path, array $from, array $to, array $degree, array $common, array $told, array &$ports, array &$panels, array &$panelPorts): array
     {
-        if ($plugged === []) {
+        if ($to === []) {
             return [];
         }
 
-        $panel = $panelPort->panel;
-        $panels[$panel->id] = $panel;
-        $panelPortKey = 'panel-port-'.$panelPort->id;
-        $panelPorts[$panel->id][$panelPortKey] = ['key' => $panelPortKey, 'name' => (string) $panelPort->number];
-        $panelKey = 'patch_panel-'.$panel->id;
-        $ports[$patched['device']->id][$patched['port']['key']] = $patched['port'];
-
-        foreach ($plugged as $end) {
+        foreach ([$from, ...$to] as $end) {
             if ($end['port'] !== null) {
                 $ports[$end['device']->id][$end['port']['key']] = $end['port'];
             }
         }
 
-        // The patched side above, unless the device plugged in stands
-        // higher.
-        [$upper] = $this->downwards($patched, $plugged[0], $degree);
-        $above = $upper === $patched;
+        // The side it starts from above, unless the device at the other end
+        // stands higher.
+        [$upper] = $this->downwards($from, $to[0], $degree);
+        $above = $upper === $from;
 
-        $ends = [self::endName($patched), implode(', ', array_map(fn (array $end): string => self::endName($end), $plugged))];
-        $through = $panelPort->name().' › '.$jack->label;
-        $order = $above
-            ? [$patched['device']->name, $patched['port']['name'], $plugged[0]['device']->name, $plugged[0]['port']['name'] ?? '']
-            : [$plugged[0]['device']->name, $plugged[0]['port']['name'] ?? '', $patched['device']->name, $patched['port']['name']];
+        $shared = [
+            ...$common,
+            'connection' => $key,
+            'ends' => [self::endName($from), implode(', ', array_map(fn (array $end): string => self::endName($end), $to))],
+            'through' => $path->through(),
+            'order' => $above
+                ? [$from['device']->name, $from['port']['name'], $to[0]['device']->name, $to[0]['port']['name'] ?? '']
+                : [$to[0]['device']->name, $to[0]['port']['name'] ?? '', $from['device']->name, $from['port']['name']],
+        ];
 
-        $device = ['device-'.$patched['device']->id, $patched['port']['key']];
-        $panelEnd = [$panelKey, $panelPortKey];
-        $shared = [...$common, 'connection' => $key, 'ends' => $ends, 'through' => $through, 'order' => $order];
+        $segments = [];
+        $node = ['device-'.$from['device']->id, $from['port']['key']];
+        // What is between the last node and the next one: a cord when nothing
+        // is told.
+        $between = null;
+        $previous = null;
 
-        $segments = [self::segment($key.'-rack', self::RACK, $above ? $device : $panelEnd, $above ? $panelEnd : $device, null, $shared)];
+        foreach ($path->elements as $element) {
+            if (! $element instanceof PatchPanelPort) {
+                $between = $element;
 
-        foreach ($plugged as $end) {
-            $office = ['device-'.$end['device']->id, $end['port']['key'] ?? null];
-            $segmentKey = count($plugged) === 1 && $end['port'] !== null ? $key.'-office' : $key.'-office-'.$end['device']->id;
+                continue;
+            }
 
-            $segments[] = self::segment($segmentKey, self::OFFICE, $above ? $panelEnd : $office, $above ? $office : $panelEnd, $jack->label, [...$shared, 'deviations' => []]);
+            $panel = $element->panel;
+            $portKey = 'panel-port-'.$element->id;
+            $panels[$panel->id] = $panel;
+            $panelPorts[$panel->id][$portKey] = ['key' => $portKey, 'name' => (string) $element->number];
+            $next = ['patch_panel-'.$panel->id, $portKey];
+
+            $segments[] = match (true) {
+                $between instanceof TrunkLink => $this->trunkSegment($key, $between, [$previous?->panel, $panel], $node, $next, $above, $shared, $told['trunks'][$between->trunk_id] ?? []),
+                $between instanceof PanelCord => self::segment($key.'-cord-'.$between->id, self::PANEL_CORD, $node, $next, $above, null, $shared, $this->cablingDeviations->ofPanelCord(self::joining($between, $previous, $element))),
+                $between instanceof Jack => self::segment($key.'-office', self::OFFICE, $node, $next, $above, $between->label, $shared),
+                default => self::segment($key.'-rack', self::RACK, $node, $next, $above, null, $shared),
+            };
+
+            $node = $next;
+            $between = null;
+            $previous = $element;
+        }
+
+        foreach ($to as $end) {
+            $kind = $between instanceof Jack ? self::OFFICE : self::RACK;
+            $segmentKey = $key.'-'.$kind;
+
+            // A device cabled by its address, then the second end of the same
+            // kind as the first one.
+            if (count($to) > 1 || $end['port'] === null) {
+                $segmentKey .= '-'.$end['device']->id;
+            } elseif (array_any($segments, fn (array $one): bool => $one['key'] === $segmentKey)) {
+                $segmentKey .= '-2';
+            }
+
+            $segments[] = self::segment($segmentKey, $kind, $node, ['device-'.$end['device']->id, $end['port']['key'] ?? null], $above, $between instanceof Jack ? $between->label : null, $shared);
+        }
+
+        foreach ($segments as $index => $segment) {
+            if (in_array($segment['segment'], [self::RACK, self::PANEL_CORD], true)) {
+                $segments[$index] = [...$segment, 'deviations' => [...$told['path'], ...$segment['deviations']]];
+
+                break;
+            }
         }
 
         return $segments;
     }
 
     /**
-     * One segment of a cabling, from a node and its port to another one.
-     * The office segments go to a device cabled by its address without a
-     * port: they end on its edge.
+     * The segment along a link of a trunk: its name, its cable, and what
+     * differs on it, its connectors and the medium of the link it carries.
+     * It is planned when the trunk is, whatever the link.
+     *
+     * @param  array{0: PatchPanel|null, 1: PatchPanel}  $panels  The panels it joins, as the path goes.
+     * @param  array{0: string, 1: string|null}  $from
+     * @param  array{0: string, 1: string|null}  $to
+     * @param  array{links_count: int, medium: string|null, medium_label: string|null, fibre: bool, planned: bool, connection: string, ends: array{0: string, 1: string}, through: string, order: list<string>}  $shared
+     * @param  list<Deviation>  $media
+     * @return DrawnLink
+     */
+    private function trunkSegment(string $key, TrunkLink $link, array $panels, array $from, array $to, bool $above, array $shared, array $media): array
+    {
+        $trunk = self::between($link->trunk, $panels);
+
+        return [
+            ...self::segment($key.'-trunk-'.$link->id, self::TRUNK, $from, $to, $above, null, [
+                ...$shared,
+                'fibre' => $trunk->medium->family() === CableFamily::Fibre,
+                'planned' => $shared['planned'] || $trunk->status === Status::Planned,
+            ], [...$this->cablingDeviations->ofTrunk($trunk), ...$media]),
+            'trunk' => ['id' => $trunk->id, 'name' => $trunk->name, 'medium_label' => $trunk->mediumLabel()],
+        ];
+    }
+
+    /**
+     * A trunk with its two panels, which the path has already read.
+     *
+     * @param  array{0: PatchPanel|null, 1: PatchPanel}  $panels
+     */
+    private static function between(Trunk $trunk, array $panels): Trunk
+    {
+        foreach ($panels as $panel) {
+            if ($panel?->id === $trunk->panel_a_id) {
+                $trunk->setRelation('panelA', $panel);
+            }
+
+            if ($panel?->id === $trunk->panel_b_id) {
+                $trunk->setRelation('panelB', $panel);
+            }
+        }
+
+        return $trunk;
+    }
+
+    /**
+     * A cord between panels with the two ports it joins, which the path has
+     * already read.
+     */
+    private static function joining(PanelCord $cord, ?PatchPanelPort ...$ports): PanelCord
+    {
+        $ends = [];
+
+        foreach ($ports as $port) {
+            if ($port?->panelCordEnd !== null) {
+                $ends[] = $port->panelCordEnd->setRelation('panelPort', $port);
+            }
+        }
+
+        return $cord->setRelation('ends', new Collection($ends));
+    }
+
+    /**
+     * One segment of a cabling, from a node and its port to the next one
+     * along its path, drawn from top to bottom. The segments that go to a
+     * device cabled by its address have no port there: they end on its edge.
      *
      * @param  array{0: string, 1: string|null}  $from
      * @param  array{0: string, 1: string|null}  $to
-     * @param  array{links_count: int, medium: string|null, medium_label: string|null, fibre: bool, planned: bool, deviations: list<Deviation>, connection: string, ends: array{0: string, 1: string}, through: string, order: list<string>}  $shared
+     * @param  bool  $above  Whether the path starts from above.
+     * @param  array{links_count: int, medium: string|null, medium_label: string|null, fibre: bool, planned: bool, connection: string, ends: array{0: string, 1: string}, through: string, order: list<string>}  $shared
+     * @param  list<Deviation>  $deviations
      * @return DrawnLink
      */
-    private static function segment(string $key, string $kind, array $from, array $to, ?string $jack, array $shared): array
+    private static function segment(string $key, string $kind, array $from, array $to, bool $above, ?string $jack, array $shared, array $deviations = []): array
     {
+        [$source, $target] = $above ? [$from, $to] : [$to, $from];
+
         return [
             'key' => $key,
             'connection' => $shared['connection'],
             'segment' => $kind,
-            'source' => $from[0],
-            'source_port' => $from[1],
-            'target' => $to[0],
-            'target_port' => $to[1],
+            'source' => $source[0],
+            'source_port' => $source[1],
+            'target' => $target[0],
+            'target_port' => $target[1],
             'ends' => $shared['ends'],
             'label' => null,
             'jack' => $jack,
@@ -539,7 +723,7 @@ final class PhysicalDiagram
             'medium_label' => $shared['medium_label'],
             'fibre' => $shared['fibre'],
             'planned' => $shared['planned'],
-            'deviations' => $shared['deviations'],
+            'deviations' => $deviations,
             'order' => $shared['order'],
         ];
     }
@@ -595,12 +779,13 @@ final class PhysicalDiagram
     }
 
     /**
-     * Whether a cabled path is drawn: one port of a panel of the site, then
-     * its jack.
+     * Whether a cabled path is drawn: it goes through the panels of the
+     * site. Neither a cord nor a trunk joins two sites, so the first one
+     * tells it for all.
      */
     private static function isDrawn(CabledPath $path, Site $site): bool
     {
-        return ! $path->isLong() && $path->jacks() !== [] && $path->panelPorts()[0]->panel->siteId() === $site->id;
+        return $path->panelPorts()[0]->panel->siteId() === $site->id;
     }
 
     /**

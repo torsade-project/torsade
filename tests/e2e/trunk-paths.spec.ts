@@ -170,6 +170,75 @@ test('the other end of a trunk is patched from the deviation of a link, which th
     );
 });
 
+test('the physical diagram draws the trunk between its two panels, placed by hand or not', async ({
+    page,
+    logIn,
+}) => {
+    await logIn('reader');
+    await page.goto('/diagrams/physical');
+    await page
+        .getByLabel('Site', { exact: true })
+        .selectOption({ label: 'Atelier' });
+
+    const diagram = page.locator('[data-test="diagram"]');
+    const line = diagram.locator(`[data-trunk="${TRUNK}"]`);
+
+    // The site is placed by hand: the panel of the demonstration keeps its
+    // place, the one made here is on the row of those not placed.
+    await expect(diagram.locator('a[data-panel="PB-A"]')).not.toHaveAttribute(
+        'data-unplaced',
+        'true',
+    );
+    await expect(diagram.locator(`a[data-panel="${PANEL}"]`)).toHaveAttribute(
+        'data-unplaced',
+        'true',
+    );
+
+    // One line for the trunk, named by it, between the two cords.
+    await expect(line).toHaveCount(1);
+    await expect(line).toHaveAttribute('data-segment', 'trunk');
+    await expect(line.locator('[data-test="trunk-label"]')).toHaveText(TRUNK);
+    await expect(line.locator('title')).toContainText(
+        `Rocade ${TRUNK} — Cuivre Cat. 6A`,
+    );
+    await expect(line.locator('title')).toContainText(
+        'par PB-A 20 › R-Q-1 › PB-Q 1',
+    );
+
+    const connection = (await line.getAttribute('data-link'))?.replace(
+        /-trunk-\d+$/,
+        '',
+    );
+
+    for (const end of ['rack', 'rack-2']) {
+        await expect(
+            diagram.locator(`[data-link="${connection}-${end}"]`),
+        ).toHaveAttribute('data-segment', 'rack');
+    }
+
+    // Its line goes in right angles from a port of one panel to a port of
+    // the other, in two sides and not in one stroke.
+    const points = (
+        (await line.locator('polyline').last().getAttribute('points')) ?? ''
+    )
+        .split(' ')
+        .map((point) => point.split(',').map(Number));
+
+    expect(points.length).toBeGreaterThan(1);
+
+    for (const [index, [x, y]] of points.slice(1).entries()) {
+        expect(x === points[index][0] || y === points[index][1]).toBe(true);
+    }
+
+    await expect(line.locator('polyline.stroke-sunken')).toHaveCount(1);
+
+    // The legend tells the two new lines.
+    const legend = page.locator('[data-test="diagram-legend"]');
+
+    await expect(legend).toContainText('Rocade');
+    await expect(legend).toContainText('Cordon entre panneaux');
+});
+
 test('a reader is offered no cord to lay, and the cabling made here is taken away', async ({
     page,
     logIn,
@@ -189,7 +258,9 @@ test('a reader is offered no cord to lay, and the cabling made here is taken awa
     await logIn('reader');
     await page.goto('/links');
     await expect(
-        page.locator('[data-deviation="linked_without_patch"]'),
+        page
+            .locator('[data-deviation="linked_without_patch"]')
+            .filter({ hasText: `${PANEL} 1` }),
     ).toHaveCount(1);
     await expect(page.locator('[data-test="patch-linked-port"]')).toHaveCount(
         0,

@@ -11,6 +11,7 @@ import type {
     ElkPoint,
 } from 'elkjs/lib/elk-api';
 import type {
+    Deviation,
     DiagramDevice,
     DiagramLink,
     DiagramPanel,
@@ -31,6 +32,8 @@ export const SIZES = {
     panelMinWidth: 96,
     // The warning drawn in the corner of a device that has a deviation.
     deviationIcon: 22,
+    // The one drawn halfway along a line, a disc.
+    warningRadius: 11,
     // The badge beside the name of a device that tells how many end
     // devices are hidden.
     badgeHeight: 16,
@@ -195,8 +198,9 @@ const portsOf = (
         ],
     }));
 
-// The label of a line: the aggregates of an aggregated link, or the jack
-// of the segment from a panel to the device plugged in.
+// The label of a line: the aggregates of an aggregated link, the trunk of
+// the segment between two panels, or the jack of the segment from a panel to
+// the device plugged in.
 export const lineLabel = (
     link: DiagramLink,
 ): { text: string; font: 'label' | 'jack' } | null => {
@@ -204,7 +208,34 @@ export const lineLabel = (
         return { text: link.label, font: 'label' };
     }
 
-    return link.jack === null ? null : { text: link.jack, font: 'jack' };
+    const name = link.trunk?.name ?? link.jack;
+
+    return name === null ? null : { text: name, font: 'jack' };
+};
+
+// How thick a line is drawn: thin, thicker for a fibre. A trunk is a cable
+// laid for good, drawn as the two sides of its sheath: the whole width,
+// then what is left between the two.
+export const lineWidths = (
+    link: DiagramLink,
+): { whole: number; between: number } => {
+    if (link.segment === 'trunk') {
+        return link.fibre
+            ? { whole: 8, between: 2.5 }
+            : { whole: 5.5, between: 2.5 };
+    }
+
+    return { whole: link.fibre ? 3.5 : 1.5, between: 0 };
+};
+
+// The dashes of a line: planned, it is dashed; a cord between two panels is
+// a dash, then a dot, to be told from the cord of a device.
+export const lineDashes = (link: DiagramLink): string | undefined => {
+    if (link.segment === 'panel_cord') {
+        return link.planned ? '7 5 2 5' : '14 4 2 4';
+    }
+
+    return link.planned ? '7 5' : undefined;
 };
 
 // How wide the badge of a text is drawn.
@@ -265,7 +296,8 @@ export const buildGraph = (
                 measure(panel.name, 'panel'),
                 measure(texts.panel, 'smallSecondary'),
             ) +
-                SIZES.devicePaddingX * 2,
+                SIZES.devicePaddingX * 2 +
+                ((panel.deviations ?? []).length > 0 ? SIZES.deviationIcon : 0),
         );
 
         return {
@@ -347,7 +379,7 @@ export type LaidPanel = Box & { panel: DiagramPanel; ports: LaidPort[] };
 export type LaidLink = {
     link: DiagramLink;
     points: ElkPoint[];
-    // Halfway along the link: where its warning goes.
+    // Halfway along the link, or nearly: where its warning goes.
     middle: ElkPoint;
     label: Box | null;
 };
@@ -379,14 +411,20 @@ const box = (shape: {
     height: shape.height ?? 0,
 });
 
-// The point halfway along a line of segments.
-export const halfway = (points: ElkPoint[]): ElkPoint => {
-    const lengths = points
+const lengthsOf = (points: ElkPoint[]): number[] =>
+    points
         .slice(1)
         .map((point, index) =>
             Math.hypot(point.x - points[index].x, point.y - points[index].y),
         );
-    let left = lengths.reduce((sum, length) => sum + length, 0) / 2;
+
+const lengthOf = (points: ElkPoint[]): number =>
+    lengthsOf(points).reduce((sum, length) => sum + length, 0);
+
+// The point at a distance from the start of a line of segments.
+const pointAt = (points: ElkPoint[], distance: number): ElkPoint => {
+    const lengths = lengthsOf(points);
+    let left = distance;
 
     for (const [index, length] of lengths.entries()) {
         if (left <= length && length > 0) {
@@ -403,6 +441,106 @@ export const halfway = (points: ElkPoint[]): ElkPoint => {
     }
 
     return points[0] ?? { x: 0, y: 0 };
+};
+
+// The point halfway along a line of segments.
+export const halfway = (points: ElkPoint[]): ElkPoint =>
+    pointAt(points, lengthOf(points) / 2);
+
+// Where the warning of a line goes: halfway along it, or as near as it can
+// be without covering its label.
+export const warningPoint = (
+    points: ElkPoint[],
+    label: Box | null,
+): ElkPoint => {
+    const middle = halfway(points);
+
+    if (label === null) {
+        return middle;
+    }
+
+    const covers = (point: ElkPoint): boolean =>
+        Math.hypot(
+            point.x -
+                Math.max(label.x, Math.min(point.x, label.x + label.width)),
+            point.y -
+                Math.max(label.y, Math.min(point.y, label.y + label.height)),
+        ) <
+        SIZES.warningRadius + 2;
+    const half = lengthOf(points) / 2;
+
+    for (let shift = 0; shift < half; shift += 4) {
+        for (const distance of [half - shift, half + shift]) {
+            const point = pointAt(points, distance);
+
+            if (!covers(point)) {
+                return point;
+            }
+        }
+    }
+
+    return middle;
+};
+
+const aligned = (a: ElkPoint, b: ElkPoint): boolean =>
+    Math.abs(a.x - b.x) < 0.01 || Math.abs(a.y - b.y) < 0.01;
+
+// How many times a line turns back over itself.
+const returns = (points: ElkPoint[]): number =>
+    points.filter((point, index) => {
+        const before = points[index - 1];
+        const after = points[index + 1];
+
+        return (
+            before !== undefined &&
+            after !== undefined &&
+            aligned(before, after) &&
+            (point.x - before.x) * (after.x - point.x) +
+                (point.y - before.y) * (after.y - point.y) <
+                0
+        );
+    }).length;
+
+// A line in right angles only. When a line goes around a panel at one of
+// its ends, ELK may leave one bend too many, reached by a slanted segment:
+// without it, the line is the one meant. Of the bends at the two ends of the
+// segment, the one to leave out is the one without which the line does not
+// turn back over itself.
+export const rightAngled = (points: ElkPoint[]): ElkPoint[] => {
+    let line = points;
+
+    // Each turn straightens one segment.
+    for (let turn = 0; turn < points.length; turn++) {
+        const index = line.findIndex(
+            (point, at) => at > 0 && !aligned(line[at - 1], point),
+        );
+
+        if (index === -1) {
+            return line;
+        }
+
+        const without = (at: number): ElkPoint[] =>
+            line.filter((_, other) => other !== at);
+        const [best] = [
+            ...(index > 1 && aligned(line[index - 2], line[index])
+                ? [without(index - 1)]
+                : []),
+            ...(index < line.length - 1 &&
+            aligned(line[index - 1], line[index + 1])
+                ? [without(index)]
+                : []),
+            // Neither of the two: a bend between them.
+            [
+                ...line.slice(0, index),
+                { x: line[index].x, y: line[index - 1].y },
+                ...line.slice(index),
+            ],
+        ].sort((a, b) => returns(a) - returns(b));
+
+        line = best;
+    }
+
+    return line;
 };
 
 const laidPorts = (node: ElkNode): LaidPort[] =>
@@ -480,18 +618,19 @@ export const readLayout = (
             continue;
         }
 
-        const points = [
+        const points = rightAngled([
             section.startPoint,
             ...(section.bendPoints ?? []),
             section.endPoint,
-        ];
-        const label = edge.labels?.[0];
+        ]);
+        const label =
+            edge.labels?.[0] === undefined ? null : box(edge.labels[0]);
 
         result.links.push({
             link,
             points,
-            middle: halfway(points),
-            label: label === undefined ? null : box(label),
+            middle: warningPoint(points, label),
+            label,
         });
     }
 
@@ -528,9 +667,15 @@ export const withoutEndDevices = (
         joined.get(shown)?.add(end);
     };
 
-    // The end of a segment that is a device, not a panel.
-    const deviceEnd = (link: DiagramLink): string =>
-        panelKeys.has(link.source) ? link.target : link.source;
+    // The end of a segment that is a device, not a panel, with its port: none
+    // for a device cabled by its address; nothing at all between two panels.
+    const deviceEnds = (
+        link: DiagramLink,
+    ): { line: DiagramLink; device: string; port: string | null }[] =>
+        [
+            { line: link, device: link.source, port: link.source_port },
+            { line: link, device: link.target, port: link.target_port },
+        ].filter((end) => !panelKeys.has(end.device));
 
     const connections = new Map<string, DiagramLink[]>();
 
@@ -544,9 +689,7 @@ export const withoutEndDevices = (
     const kept: DiagramLink[] = [];
 
     for (const lines of connections.values()) {
-        const rack = lines.find((line) => line.segment === 'rack');
-
-        if (rack === undefined) {
+        if (lines.some((line) => line.segment === 'direct')) {
             // Direct lines, from one device to the other.
             for (const line of lines) {
                 const ends = [line.source, line.target];
@@ -568,31 +711,30 @@ export const withoutEndDevices = (
             continue;
         }
 
-        const patched = deviceEnd(rack);
-        const offices = lines.filter((line) => line.segment === 'office');
+        // A cabling, from the port of a device to another one, or to the
+        // devices cabled by their address.
+        const ends = lines.flatMap(deviceEnds);
+        const first = ends.find((end) => end.port !== null) ?? ends[0];
+        const others = ends.filter((end) => end !== first);
 
-        if (hidden.has(patched)) {
-            for (const office of offices) {
-                const plugged = deviceEnd(office);
-
-                if (!hidden.has(plugged)) {
-                    join(plugged, patched);
-                }
-            }
+        if (hidden.has(first.device)) {
+            others
+                .filter((end) => !hidden.has(end.device))
+                .forEach((end) => join(end.device, first.device));
 
             continue;
         }
 
-        const shown = offices.filter(
-            (office) => !hidden.has(deviceEnd(office)),
-        );
+        const gone = others.filter((end) => hidden.has(end.device));
 
-        offices
-            .filter((office) => hidden.has(deviceEnd(office)))
-            .forEach((office) => join(patched, deviceEnd(office)));
+        gone.forEach((end) => join(first.device, end.device));
 
-        if (shown.length > 0) {
-            kept.push(rack, ...shown);
+        // What leads to a device still shown: everything but the last
+        // segments, those of the devices hidden.
+        if (gone.length < others.length) {
+            const last = new Set(gone.map((end) => end.line));
+
+            kept.push(...lines.filter((line) => !last.has(line)));
         }
     }
 
@@ -628,21 +770,34 @@ export const withoutEndDevices = (
     };
 };
 
+const identity = (deviation: Deviation): string =>
+    `${deviation.kind}|${deviation.reason}`;
+
+// Those of some deviations not told yet, now told.
+const untold = (deviations: Deviation[], told: Set<string>): Deviation[] =>
+    deviations.filter((deviation) => {
+        const key = identity(deviation);
+
+        if (told.has(key)) {
+            return false;
+        }
+
+        told.add(key);
+
+        return true;
+    });
+
 // The deviations the lines of a diagram tell, each line with those it
 // adds: a cabling that contradicts a link tells what the direct line of
-// the link already tells, and only that line lists it. The server counts
-// them the same way.
+// the link already tells, and only that line lists it; a trunk two links go
+// through tells the same thing twice. The server counts them the same way.
 export const listedDeviations = (
     links: DiagramLink[],
-): { link: DiagramLink; deviations: DiagramLink['deviations'] }[] => {
+): { link: DiagramLink; deviations: Deviation[] }[] => {
     const told = new Set(
         links
             .filter((link) => link.segment === 'direct')
-            .flatMap((link) =>
-                link.deviations.map(
-                    (deviation) => `${deviation.kind}|${deviation.reason}`,
-                ),
-            ),
+            .flatMap((link) => link.deviations.map(identity)),
     );
 
     return links
@@ -651,12 +806,22 @@ export const listedDeviations = (
             deviations:
                 link.segment === 'direct'
                     ? link.deviations
-                    : link.deviations.filter(
-                          (deviation) =>
-                              !told.has(
-                                  `${deviation.kind}|${deviation.reason}`,
-                              ),
-                      ),
+                    : untold(link.deviations, told),
+        }))
+        .filter((item) => item.deviations.length > 0);
+};
+
+// The deviations the panels of a diagram tell, each once: a loop goes
+// through several panels, and the first one lists it.
+export const listedOnPanels = (
+    panels: DiagramPanel[],
+): { panel: DiagramPanel; deviations: Deviation[] }[] => {
+    const told = new Set<string>();
+
+    return panels
+        .map((panel) => ({
+            panel,
+            deviations: untold(panel.deviations ?? [], told),
         }))
         .filter((item) => item.deviations.length > 0);
 };

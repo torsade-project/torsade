@@ -1355,6 +1355,8 @@ export type DiagramPanel = {
     planned: boolean;
     place: string;
     ports: { key: string; name: string }[];
+    // The loops of trunks and cords it is in, if any.
+    deviations?: Deviation[];
 };
 
 // A building, a floor, a room, or the frame of the devices kept in no room.
@@ -1368,14 +1370,15 @@ export type DiagramPlace = {
 
 // A line drawn, read from its source down to its target: a link from one
 // port to the other, the links between two aggregates being one; or a
-// segment of a connection that has a cabled path, from the port of a device
-// to the port of a panel ("rack"), then from there to the device plugged in
-// ("office"), which the jack names.
+// segment of a connection that has a cabled path: from the port of a device
+// to the port of a panel ("rack"), from the port of a panel to the one a
+// trunk ("trunk") or a cord ("panel_cord") joins it to, or between the port
+// of a panel and the device plugged in ("office"), which the jack names.
 export type DiagramLink = {
     key: string;
     // The connection the line is part of: its own key for a direct line.
     connection: string;
-    segment: 'direct' | 'rack' | 'office';
+    segment: 'direct' | 'rack' | 'office' | 'trunk' | 'panel_cord';
     source: string;
     // Null at a device cabled by its address: the line ends on its edge.
     source_port: string | null;
@@ -1387,6 +1390,8 @@ export type DiagramLink = {
     label: string | null;
     // The jack an office segment goes through: "B.15".
     jack: string | null;
+    // The trunk a trunk segment follows, with its type of cable.
+    trunk?: { id: number; name: string; medium_label: string };
     // The cabled path of a connection: "PB-B 15 › B.15".
     through: string | null;
     // The cabled path of each link of an aggregated line.

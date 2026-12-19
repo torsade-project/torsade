@@ -8,6 +8,7 @@ use App\Enums\ActivityEvent;
 use App\Enums\CableGrade;
 use App\Enums\DeviceType;
 use App\Enums\LinkMedium;
+use App\Enums\PanelConnector;
 use App\Enums\PortMode;
 use App\Enums\Status;
 use App\Models\Building;
@@ -33,6 +34,7 @@ use App\Models\Vlan;
 use App\Services\Network\CabledPath;
 use App\Services\Network\CabledPaths;
 use App\Services\Network\CablingMap;
+use App\Services\Network\PhysicalDiagram;
 use Database\Factories\JackCordFactory;
 use Database\Factories\LinkFactory;
 use Database\Factories\PanelCordFactory;
@@ -761,16 +763,286 @@ class LongCabledPathTest extends NetworkTestCase
                 ->where('links.0.deviations', []));
     }
 
+    // --- The physical diagram -----------------------------------------------------------------------------------
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function diagram(): array
+    {
+        return app(PhysicalDiagram::class)->of($this->office);
+    }
+
+    /**
+     * A connection read back from the lines drawn, as a cabling is written:
+     * from a port, each line by what names it, each panel by its port.
+     *
+     * @param  array<string, mixed>  $diagram
+     * @return array{0: list<string>, 1: list<string>, 2: bool} The elements, the kinds of the lines, and whether every line is read from this port on.
+     */
+    private function readBack(array $diagram, string $connection, string $from): array
+    {
+        $lines = array_filter($diagram['links'], fn (array $line): bool => $line['connection'] === $connection);
+        $names = [];
+
+        foreach ($diagram['panels'] as $panel) {
+            foreach ($panel['ports'] as $port) {
+                $names[$port['key']] = $panel['name'].' '.$port['name'];
+            }
+        }
+
+        foreach ($this->ports as $name => $port) {
+            $names['port-'.$port->id] = $name;
+        }
+
+        $elements = [$from];
+        $kinds = [];
+        $downwards = true;
+        $at = 'port-'.$this->ports[$from]->id;
+
+        while ($lines !== []) {
+            $index = array_find_key($lines, fn (array $line): bool => in_array($at, [$line['source_port'], $line['target_port']], true));
+
+            $this->assertNotNull($index, "No line goes on from {$names[$at]}.");
+
+            $line = $lines[$index];
+            unset($lines[$index]);
+
+            $downwards = $downwards && $line['source_port'] === $at;
+            $at = $line['source_port'] === $at ? $line['target_port'] : $line['source_port'];
+            $kinds[] = $line['segment'];
+            $name = $line['trunk']['name'] ?? $line['jack'];
+
+            // The jack is named before or after its panel, as it is gone
+            // through.
+            array_push($elements, ...($name === null ? [] : [$name]), ...[$names[$at]]);
+        }
+
+        return [$elements, $kinds, $downwards];
+    }
+
+    /**
+     * @param  list<string>  $elements
+     */
+    #[DataProvider('cablings')]
+    public function test_the_diagram_draws_one_line_per_element_of_the_path_and_every_panel_it_goes_through(array $elements): void
+    {
+        $this->cable($elements);
+        $link = LinkFactory::between($this->ports['sw-b 1'], $this->ports['sw-a 1']);
+
+        $diagram = $this->diagram();
+        [$read, $kinds, $downwards] = $this->readBack($diagram, 'link-'.$link->id, 'sw-a 1');
+
+        // Read back, the lines are the cabling, from top to bottom.
+        $this->assertSame($elements, $read);
+        $this->assertTrue($downwards);
+        $this->assertCount(count($kinds), $diagram['links']);
+        $this->assertSame(count(array_unique(array_column($diagram['links'], 'key'))), count($diagram['links']));
+
+        // Every panel it goes through, with the ports used alone, in the
+        // frame of its room.
+        $ports = [];
+
+        foreach ($elements as $element) {
+            if (str_starts_with($element, 'PB-')) {
+                [$panel, $number] = explode(' ', $element);
+                $ports[$panel][] = $number;
+            }
+        }
+
+        foreach ($ports as &$numbers) {
+            sort($numbers);
+        }
+
+        ksort($ports);
+
+        $this->assertSame($ports, array_map(fn (array $panel): array => array_column($panel['ports'], 'name'), array_column($diagram['panels'], null, 'name')));
+        $this->assertSame(['room-'.$this->rack->id], array_values(array_unique(array_column($diagram['panels'], 'place'))));
+
+        // One link, nothing that differs, and each line tells the whole
+        // path.
+        $this->assertSame([1, 0], [$diagram['summary']['links'], $diagram['summary']['deviations']]);
+        $this->assertSame([self::written($elements)], array_values(array_unique(array_column($diagram['links'], 'through'))));
+
+        // From a device that stands higher, it is read the other way.
+        Device::query()->whereKey($this->ports['sw-b 1']->device_id)->update(['type' => DeviceType::Firewall->value]);
+
+        [$read, $reversed, $downwards] = $this->readBack($this->diagram(), 'link-'.$link->id, 'sw-b 1');
+
+        $this->assertSame(array_reverse($elements), $read);
+        $this->assertSame(array_reverse($kinds), $reversed);
+        $this->assertTrue($downwards);
+    }
+
+    public function test_the_line_of_a_trunk_tells_its_name_and_its_cable_whatever_the_link(): void
+    {
+        $this->cable(['sw-a 1', 'PB-A 3', 'R-01', 'PB-B 3', 'PB-C 7', 'R-02', 'PB-D 5', 'sw-b 1']);
+        $link = LinkFactory::between($this->ports['sw-a 1'], $this->ports['sw-b 1'], ['medium' => null]);
+
+        PatchPanel::query()->whereKey([$this->panels['PB-A']->id, $this->panels['PB-B']->id])->update(['connector' => PanelConnector::Other->value]);
+        $this->trunks['R-01']->update(['medium' => LinkMedium::FiberMultimode, 'grade' => CableGrade::Om4, 'status' => Status::Planned]);
+
+        $lines = array_column($this->diagram()['links'], null, 'key');
+        $key = 'link-'.$link->id;
+        $trunks = array_values(array_filter($lines, fn (array $line): bool => $line['segment'] === 'trunk'));
+        $cord = array_find($lines, fn (array $line): bool => $line['segment'] === 'panel_cord');
+
+        $this->assertSame([
+            [['id' => $this->trunks['R-01']->id, 'name' => 'R-01', 'medium_label' => 'Fibre multimode OM4'], true, true],
+            [['id' => $this->trunks['R-02']->id, 'name' => 'R-02', 'medium_label' => 'Cuivre'], false, false],
+        ], array_map(fn (array $line): array => [$line['trunk'], $line['fibre'], $line['planned']], $trunks));
+
+        // The cords are drawn as the link is, and name nothing.
+        foreach ([$lines[$key.'-rack'], $lines[$key.'-rack-2'], $cord] as $line) {
+            $this->assertSame([false, false, null, false], [$line['fibre'], $line['planned'], $line['jack'], isset($line['trunk'])]);
+        }
+    }
+
+    public function test_each_deviation_of_a_path_is_drawn_on_what_it_is_about(): void
+    {
+        $other = Room::factory()->technical()->create(['floor_id' => $this->floor->id, 'name' => 'Placard']);
+        $this->panels['PB-C']->update(['room_id' => $other->id]);
+
+        $this->cable(['sw-a 1', 'PB-A 3', 'R-01', 'PB-B 3', 'PB-C 7', 'R-02', 'PB-D 5', 'sw-b 1']);
+        $this->trunks['R-02']->update(['medium' => LinkMedium::FiberMultimode]);
+        $link = LinkFactory::between($this->ports['sw-a 1'], $this->ports['sw-b 1'], ['medium' => LinkMedium::Copper]);
+
+        $diagram = $this->diagram();
+        $told = [];
+
+        foreach ($diagram['links'] as $line) {
+            $told[$line['trunk']['name'] ?? $line['segment']] = [...$told[$line['trunk']['name'] ?? $line['segment']] ?? [], ...self::reasons($line['deviations'])];
+        }
+
+        $this->assertSame([], $told['rack']);
+        $this->assertSame([], $told['R-01']);
+        $this->assertSame(['PB-B dans Local technique, PB-C dans Placard'], $told['panel_cord']);
+        $this->assertSame([
+            'R-02 en fibre multimode, PB-C en RJ45',
+            'R-02 en fibre multimode, PB-D en RJ45',
+            'Liaison en cuivre, rocade R-02 en fibre multimode',
+        ], $told['R-02']);
+        $this->assertSame(4, $diagram['summary']['deviations']);
+
+        // A second link through the same trunk: what the trunk tells of its
+        // panels is drawn on both lines, and counted once.
+        $this->cable(['sw-a 2', 'PB-C 8', 'R-02', 'PB-D 6', 'sw-b 2']);
+        LinkFactory::between($this->ports['sw-a 2'], $this->ports['sw-b 2']);
+
+        $diagram = $this->diagram();
+
+        $this->assertCount(2, array_filter($diagram['links'], fn (array $line): bool => in_array('R-02 en fibre multimode, PB-C en RJ45', self::reasons($line['deviations']), true)));
+        $this->assertSame(4, $diagram['summary']['deviations']);
+
+        // Without the link, its cabling: on the first cord, with the link to
+        // create.
+        $link->delete();
+
+        $lines = array_column($this->diagram()['links'], null, 'key');
+        $key = 'cabling-port-'.$this->panelPort('PB-A 3')->id;
+
+        $this->assertSame(['sw-a 1 et sw-b 1 sont câblés par PB-A 3 › R-01 › PB-B 3 › PB-C 7 › R-02 › PB-D 5, sans liaison'], self::reasons($lines[$key.'-rack']['deviations']));
+        $this->assertSame([], $lines[$key.'-rack-2']['deviations']);
+    }
+
+    public function test_the_cabling_of_two_jacks_tells_its_deviation_on_the_cord_that_joins_them(): void
+    {
+        $this->cable(['sw-a 1', 'J.01', 'PB-A 5', 'PB-A 6', 'J.02', 'sw-b 1']);
+
+        $lines = $this->diagram()['links'];
+
+        $this->assertSame(['office', 'office', 'panel_cord'], collect($lines)->pluck('segment')->sort()->values()->all());
+
+        foreach ($lines as $line) {
+            $this->assertSame($line['segment'] === 'panel_cord' ? ['cabling_without_link'] : [], array_column($line['deviations'], 'kind'));
+        }
+    }
+
+    public function test_a_link_contradicted_through_a_trunk_keeps_its_direct_line_and_what_stops_is_not_drawn(): void
+    {
+        $this->cable(['sw-a 1', 'PB-A 3', 'R-01', 'PB-B 3', 'sw-b 1']);
+        $link = LinkFactory::between($this->ports['sw-a 1'], $this->ports['sw-c 1']);
+
+        $diagram = $this->diagram();
+        $direct = collect($diagram['links'])->firstWhere('key', 'link-'.$link->id);
+
+        $this->assertSame('direct', $direct['segment'] ?? null);
+        $this->assertSame(['sw-a 1', 'PB-A 3', 'R-01', 'PB-B 3', 'sw-b 1'], $this->readBack($diagram, 'cabling-port-'.$this->panelPort('PB-A 3')->id, 'sw-a 1')[0]);
+        $this->assertSame(1, $diagram['summary']['deviations']);
+
+        // Not patched at its other end: the link alone, which says so.
+        PatchCord::query()->where('port_id', $this->ports['sw-b 1']->id)->delete();
+
+        $diagram = $this->diagram();
+
+        $this->assertSame(['direct'], array_column($diagram['links'], 'segment'));
+        $this->assertSame(['linked_without_patch'], array_column($diagram['links'][0]['deviations'], 'kind'));
+        $this->assertSame([], $diagram['panels']);
+
+        // Retired, the trunk cuts the path: nothing to tell.
+        $this->trunks['R-01']->update(['status' => Status::Retired]);
+
+        $diagram = $this->diagram();
+
+        $this->assertSame([['direct'], [], 0], [array_column($diagram['links'], 'segment'), $diagram['panels'], $diagram['summary']['deviations']]);
+    }
+
+    public function test_the_devices_cabled_by_their_address_at_the_end_of_a_trunk_are_drawn_at_its_end(): void
+    {
+        $this->cable(['sw-a 1', 'PB-A 2', 'R-01', 'PB-B 2', 'PB-B 8', 'J.08']);
+
+        $subnet = $this->subnet('10.10.10.0/24', ['site_id' => $this->office->id]);
+        $printers = [];
+
+        foreach (['imp-1', 'imp-2'] as $index => $name) {
+            $printers[$name] = Device::factory()->create(['site_id' => $this->office->id, 'name' => $name, 'type' => DeviceType::Printer]);
+            IpAddress::factory()->create(['subnet_id' => $subnet->id, 'address' => '10.10.10.'.(20 + $index), 'jack_id' => $this->jacks['J.08']->id, 'device_id' => $printers[$name]->id]);
+        }
+
+        $lines = array_column($this->diagram()['links'], null, 'key');
+        $key = 'addressed-'.$this->jacks['J.08']->id;
+
+        $this->assertSame(['office' => 2, 'panel_cord' => 1, 'rack' => 1, 'trunk' => 1], collect($lines)->countBy('segment')->sortKeys()->all());
+
+        foreach ($printers as $printer) {
+            $this->assertSame(
+                ['panel-port-'.$this->panelPort('PB-B 8')->id, 'device-'.$printer->id, null, 'J.08'],
+                array_values(collect($lines[$key.'-office-'.$printer->id])->only(['source_port', 'target', 'target_port', 'jack'])->all()),
+            );
+        }
+    }
+
+    public function test_a_loop_is_told_on_the_panels_drawn_it_goes_through_and_counted_once(): void
+    {
+        // Between two panels, then beside a path that goes through both.
+        $this->cable(['PB-A 7', 'R-01', 'PB-B 7']);
+        PanelCordFactory::between($this->panelPort('PB-B 7'), $this->panelPort('PB-A 7'));
+
+        $this->assertSame([], $this->diagram()['panels']);
+        $this->assertSame(0, $this->diagram()['summary']['deviations']);
+
+        $this->cable(['sw-a 1', 'PB-A 3', 'R-01', 'PB-B 3', 'sw-b 1']);
+        LinkFactory::between($this->ports['sw-a 1'], $this->ports['sw-b 1']);
+
+        $diagram = $this->diagram();
+
+        $this->assertSame(['3'], array_column($diagram['panels'][0]['ports'], 'name'));
+        $this->assertSame(
+            array_fill(0, 2, ['Le câblage de PB-A 7 revient sur lui-même par R-01 et PB-B 7']),
+            array_map(fn (array $panel): array => self::reasons($panel['deviations'] ?? []), $diagram['panels']),
+        );
+        $this->assertSame(1, $diagram['summary']['deviations']);
+    }
+
     // --- Volume -----------------------------------------------------------------------------------------------
 
     public function test_the_number_of_queries_does_not_depend_on_the_number_of_ports_cords_jacks_nor_trunks(): void
     {
-        $count = function (): int {
+        $count = function (?callable $read = null): int {
             DB::flushQueryLog();
             DB::enableQueryLog();
 
-            $map = $this->map();
-            $map->paths();
+            $read === null ? $this->map()->paths() : $read();
 
             $queries = count(DB::getQueryLog());
 
@@ -815,6 +1087,7 @@ class LongCabledPathTest extends NetworkTestCase
         $lay('0', 0);
 
         $small = $count();
+        $drawn = $count(fn () => $this->diagram());
 
         $this->assertGreaterThan(20, $small);
         $this->assertLessThan(45, $small);
@@ -827,6 +1100,9 @@ class LongCabledPathTest extends NetworkTestCase
                 $lay($name, $base);
             }
         }
+
+        // The diagram, drawn from these paths, queries no more either.
+        $this->assertSame($drawn, $count(fn () => $this->diagram()));
 
         $map = $this->map();
 

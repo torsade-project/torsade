@@ -424,7 +424,7 @@ final class CablingMap
 
         return [
             ...array_map($this->unpatchedDeviation(...), $this->unpatchedOf('panel_port', $panelPort->id)),
-            ...($loop === null ? [] : [$this->loop($loop)]),
+            ...($loop === null ? [] : [$this->ofLoop($loop)]),
         ];
     }
 
@@ -446,7 +446,7 @@ final class CablingMap
 
         $loop = $this->loopOf['trunk_link'][$trunkLink->id] ?? null;
 
-        return $loop === null ? $deviations : [...$deviations, $this->loop($loop)];
+        return $loop === null ? $deviations : [...$deviations, $this->ofLoop($loop)];
     }
 
     /**
@@ -472,6 +472,26 @@ final class CablingMap
             )),
             default => [],
         };
+    }
+
+    /**
+     * What the trunks a link goes through tell of its medium, by trunk;
+     * nothing for a cabling that is not the path of a link.
+     *
+     * @param  Pair  $pair
+     * @return array<int, list<Deviation>>
+     */
+    public function mediaOfPair(array $pair): array
+    {
+        $deviations = [];
+
+        if ($pair['state'] === self::CONFIRMED) {
+            foreach ($pair['path']->trunkLinks() as $trunkLink) {
+                $deviations[$trunkLink->trunk_id] ??= $this->media($pair, $trunkLink->trunk_id);
+            }
+        }
+
+        return $deviations;
     }
 
     /**
@@ -692,7 +712,7 @@ final class CablingMap
      *
      * @return Deviation
      */
-    private function loop(CabledPath $loop): array
+    public function ofLoop(CabledPath $loop): array
     {
         $names = CabledPath::names($loop->elements);
 

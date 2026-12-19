@@ -11,6 +11,9 @@ import {
     buildGraph,
     canvasMeasure,
     deviceShape,
+    lineDashes,
+    lineLabel,
+    lineWidths,
     readLayout,
     SIZES,
 } from '@/lib/diagram';
@@ -293,10 +296,20 @@ const panelTitle = (panel: DiagramPanel): string =>
     [
         `${panel.name} — ${trans('Patch panel')}`,
         ...(panel.planned ? [trans('Planned')] : []),
+        ...(panel.deviations ?? []).map((deviation) => deviation.reason),
     ].join('\n');
 
 const linkTitle = (link: LaidLink): string =>
     [
+        // A trunk, then the connection that goes through it.
+        ...(link.link.trunk === undefined
+            ? []
+            : [
+                  `${trans('Trunk :name', { name: link.link.trunk.name })} — ${link.link.trunk.medium_label}`,
+              ]),
+        ...(link.link.segment === 'panel_cord'
+            ? [trans('Cord between panels')]
+            : []),
         `${link.link.ends[0]} ↔ ${link.link.ends[1]}`,
         ...(link.link.label === null ? [] : [link.link.label]),
         ...(link.link.through === null
@@ -397,6 +410,7 @@ defineExpose({
                 :data-link="link.link.key"
                 :data-segment="link.link.segment"
                 :data-jack="link.link.jack ?? undefined"
+                :data-trunk="link.link.trunk?.name"
                 :data-deviation="
                     link.link.deviations.length > 0 ? 'true' : undefined
                 "
@@ -417,8 +431,17 @@ defineExpose({
                             ? 'stroke-pair-orange'
                             : 'stroke-border-strong'
                     "
-                    :stroke-width="link.link.fibre ? 3.5 : 1.5"
-                    :stroke-dasharray="link.link.planned ? '7 5' : undefined"
+                    :stroke-width="lineWidths(link.link).whole"
+                    :stroke-dasharray="lineDashes(link.link)"
+                    stroke-linejoin="round"
+                />
+                <!-- What is between the two sides of a trunk: the surface of
+                     the diagram. -->
+                <polyline
+                    v-if="lineWidths(link.link).between > 0"
+                    :points="points(link)"
+                    class="fill-none stroke-sunken"
+                    :stroke-width="lineWidths(link.link).between"
                     stroke-linejoin="round"
                 />
                 <g v-if="link.label !== null">
@@ -431,8 +454,8 @@ defineExpose({
                         class="fill-card stroke-border"
                         stroke-width="1"
                     />
-                    <!-- The jack, in the technical font, or the aggregates
-                         of the link. -->
+                    <!-- The jack or the trunk, in the technical font, or the
+                         aggregates of the link. -->
                     <text
                         :x="link.label.x + link.label.width / 2"
                         :y="link.label.y + link.label.height / 2 + 4"
@@ -444,10 +467,14 @@ defineExpose({
                                 : 'font-sans text-[12px]'
                         "
                         :data-test="
-                            link.link.label === null ? 'jack-label' : undefined
+                            link.link.trunk !== undefined
+                                ? 'trunk-label'
+                                : link.link.label === null
+                                  ? 'jack-label'
+                                  : undefined
                         "
                     >
-                        {{ link.link.label ?? link.link.jack }}
+                        {{ lineLabel(link.link)?.text }}
                     </text>
                 </g>
             </g>
@@ -573,8 +600,11 @@ defineExpose({
                     :box="item"
                     :href="showPanel(item.panel.id).url"
                     :title="panelTitle(item.panel)"
-                    :deviations="[]"
-                    :warning="{}"
+                    :deviations="item.panel.deviations ?? []"
+                    :warning="{
+                        'data-panel-warning': item.panel.name,
+                        'data-test': 'panel-deviation',
+                    }"
                     :unplaced="unplaced.has(item.key)"
                     :unplaced-at="SIZES.panelHeight"
                     :unplaced-width="unplacedWidth"
