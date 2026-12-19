@@ -42,7 +42,7 @@ Qualité d'un câble, imprimée sur sa gaine : Cat. 5e à Cat. 8 pour le cuivre,
 
 ## Chemin câblé
 
-Chemin physique entre deux ports, déduit des cordons, des capillaires et des rocades : un port brassé vers une prise sur laquelle un autre port est branché lui est câblé (« par PB-B 13 › B.13 »), comme deux ports brassés aux deux bouts d'une rocade (« par PB-A 3 › R-01 › PB-B 3 »). Quand une liaison relie ces deux ports, c'est son chemin physique ; sinon, Torsade signale un écart. Voir [câblage](cablage.md).
+Chemin physique entre deux ports, déduit des cordons, des capillaires et des rocades : un port brassé vers une prise sur laquelle un autre port est branché lui est câblé (« par PB-B 13 › B.13 »), comme deux ports brassés aux deux bouts d'une rocade (« par PB-A 3 › R-01 › PB-B 3 »). Quand une liaison relie ces deux ports, c'est son chemin physique ; sinon, Torsade signale un écart, sauf entre deux membres d'un même équipement. Voir [câblage](cablage.md).
 
 ## Chemin d'une prise
 
