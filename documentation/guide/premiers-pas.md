@@ -147,13 +147,13 @@ Rôle : `reader`, `editor` ou `admin`.
 
 Le menu latéral suit l'ordre dans lequel on documente un réseau : où (les sites), selon quelles conventions (la norme), puis ce qui existe (le réseau logique et le réseau physique).
 
-| Place                      | Entrées                                                                                  |
-| -------------------------- | ---------------------------------------------------------------------------------------- |
-| En tête, toujours visibles | **Accueil**, **Sites**                                                                   |
-| Groupe **Norme**           | **Blocs d'adressage**, **Règle d'adressage**, **Catalogue des VLAN**                     |
-| Groupe **Réseau logique**  | **VLAN**, **Sous-réseaux**, **Schéma logique**                                           |
-| Groupe **Réseau physique** | **Équipements**, **Liaisons**, **Schéma physique**, **Prises**, **Modèles d'équipement** |
-| Groupe **Administration**  | **Utilisateurs**, **Journal**                                                            |
+| Place                      | Entrées                                                                                               |
+| -------------------------- | ----------------------------------------------------------------------------------------------------- |
+| En tête, toujours visibles | **Accueil**, **Sites**                                                                                |
+| Groupe **Norme**           | **Blocs d'adressage**, **Règle d'adressage**, **Catalogue des VLAN**                                  |
+| Groupe **Réseau logique**  | **VLAN**, **Sous-réseaux**, **Schéma logique**                                                        |
+| Groupe **Réseau physique** | **Équipements**, **Liaisons**, **Rocades**, **Schéma physique**, **Prises**, **Modèles d'équipement** |
+| Groupe **Administration**  | **Utilisateurs**, **Journal**                                                                         |
 
 - Chaque groupe s'ouvre et se ferme d'un clic sur son titre ; le chevron indique son état.
 - Le groupe de la page affichée s'ouvre de lui-même.

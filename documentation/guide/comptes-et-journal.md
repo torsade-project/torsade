@@ -209,7 +209,7 @@ Chaque entrée dit qui a fait quoi, sur quel objet, quand, avec les valeurs avan
 
 - Comptes : création, modification, changement de rôle, désactivation, réactivation ; exigence, levée de l'exigence et réinitialisation de la double authentification par un administrateur.
 - Authentification : connexion, échec de connexion avec sa raison, déconnexion, mot de passe modifié par l'utilisateur, mot de passe réinitialisé, double authentification activée ou désactivée par l'utilisateur. Chaque entrée porte l'adresse IP du poste.
-- Documentation réseau : chaque création, modification et suppression d'objet (sites, lieux, norme, VLAN, sous-réseaux, plages, adresses, équipements, ports, liaisons, panneaux, prises, cordons), ainsi que l'enregistrement de la disposition d'un schéma ou son retour à la disposition automatique.
+- Documentation réseau : chaque création, modification et suppression d'objet (sites, lieux, norme, VLAN, sous-réseaux, plages, adresses, équipements, ports, liaisons, panneaux, rocades, prises, cordons), ainsi que l'enregistrement de la disposition d'un schéma ou son retour à la disposition automatique.
 - Commandes : les commandes d'administration lancées sur le serveur, avec leur issue.
 - Conservation : chaque suppression d'entrées arrivées au terme de leur durée de conservation, en une seule entrée.
 
@@ -219,9 +219,10 @@ Pour qu'une création en série ne noie pas le journal, ce qui est porté par un
 
 - des ports ajoutés en série donnent une entrée **Ports ajoutés** sur le membre de l'équipement ; les ports créés avec un membre sont listés dans l'entrée de création du membre ;
 - des prises créées en série donnent une entrée **Prises ajoutées** sur l'étage ;
+- des liens ajoutés à une rocade, ou retirés, donnent une entrée **Liens de rocade ajoutés** ou **Liens de rocade retirés** sur la rocade ;
 - les ports d'un panneau de brassage font partie de l'entrée du panneau.
 
-Une connexion, elle, n'est portée par aucun objet : chaque liaison et chaque cordon de brassage a sa propre entrée (**Liaison créée**, **Port brassé**), même créés en série.
+Une connexion, elle, n'est portée par aucun objet : chaque liaison, chaque cordon de brassage et chaque cordon entre panneaux a sa propre entrée (**Liaison créée**, **Port brassé**, **Cordon entre panneaux posé**), même créés en série.
 
 ### Ce que le journal ne contient jamais
 

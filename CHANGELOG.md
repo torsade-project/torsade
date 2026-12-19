@@ -29,6 +29,7 @@ The update also installs and turns on the timer that deletes, each night, the en
 ### Changed
 
 - The links recorded as a direct-attach cable, "Câble direct", become DACs, by far the most common: check those that are AOCs and correct their medium. The activity log keeps the former name in the entries written before the update.
+- The path of a jack stops at a retired device, patch panel or jack, as the path of a link already did: an active address behind it is then told as plugged into a jack that is not patched, "Prise B.05 non brassée", and its VLAN is no longer compared. In an existing installation, this can show deviations where a retired switch is still patched: unpatch its ports.
 - An update turns on the timers that its version brings; one that was already there and that the administrator turned off stays off. `torsade-restore --release` takes away the timers that the version it goes back to does not have.
 - For contributors: the development and the CI run on Node.js 26 (`^26.0.0`), which receives security fixes until the end of April 2029, instead of Node.js 22, which stops receiving them at the end of April 2027. A server still needs no Node.js.
 

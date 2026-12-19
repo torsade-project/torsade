@@ -44,8 +44,8 @@ Pourquoi : Torsade documente le réseau tel qu'il est, y compris ses imperfectio
 | [Agrégat d'un seul côté](#agrégat-dun-seul-côté)                                             | page **Liaisons**, pages des deux équipements, schéma physique                                                                         |
 | [Liaison active sur un port désactivé](#liaison-active-sur-un-port-désactivé)                | page **Liaisons**, pages des deux équipements, schéma physique                                                                         |
 | [Cordon entre deux locaux](#cordon-entre-deux-locaux)                                        | page du panneau, page de l'équipement (ports)                                                                                          |
-| [Rocade et connecteur du panneau](#rocade-et-connecteur-du-panneau)                          | page de la rocade, page du panneau                                                                                                     |
-| [Cordon entre deux panneaux](#cordon-entre-deux-panneaux)                                    | pages des deux panneaux                                                                                                                |
+| [Rocade et connecteur du panneau](#rocade-et-connecteur-du-panneau)                          | page de la rocade, page du panneau, schéma physique                                                                                    |
+| [Cordon entre deux panneaux](#cordon-entre-deux-panneaux)                                    | pages des deux panneaux, schéma physique                                                                                               |
 | [Câblage sans liaison](#câblage-sans-liaison)                                                | pages des deux équipements (ports et section **Écarts**), page **Prises**, schéma physique                                             |
 | [Liaison contredite par le câblage](#liaison-contredite-par-le-câblage)                      | page **Liaisons**, pages des deux équipements, schéma physique                                                                         |
 | [Câblage d'une liaison retirée](#câblage-dune-liaison-retirée)                               | page **Liaisons**, pages des deux équipements, schéma physique                                                                         |
@@ -405,7 +405,7 @@ Ce qu'il signifie : le type de câble d'une rocade ne correspond pas au connecte
 
 Exemple de raison : « R-01 en fibre multimode, PB-B en RJ45 ».
 
-Où il apparaît : page de la rocade, page du panneau concerné, sous le titre.
+Où il apparaît : page de la rocade, page du panneau concerné, sous le titre ; schéma physique, sur le trait de la rocade, quand un chemin dessiné la traverse.
 
 Quand il ne s'applique pas : le connecteur du panneau est **Autre**, ou la rocade est retirée.
 
@@ -415,7 +415,7 @@ Ce qu'il signifie : un cordon entre panneaux relie deux panneaux rangés dans de
 
 Exemples de raison : « PB-B dans 1er étage › Local technique, PB-C dans 2e étage › Local technique » ; « PB-B en RJ45, ODF-1 en fibre LC ». D'un local à l'autre, c'est d'ordinaire une rocade qu'il faut déclarer.
 
-Où il apparaît : pages des deux panneaux, sur le port de chaque bout du cordon.
+Où il apparaît : pages des deux panneaux, sur le port de chaque bout du cordon ; schéma physique, sur le trait du cordon, quand un chemin dessiné le traverse.
 
 ### Câblage sans liaison
 
@@ -485,7 +485,7 @@ Quand il ne s'applique pas : le support de la liaison est **Non précisé** ou *
 
 ### Prise non brassée
 
-Ce qu'il signifie : une adresse active est branchée sur une prise dont le chemin, côté panneau, ne mène à aucun port d'équipement : la prise n'est reliée à aucun port de panneau, ce port n'a pas de cordon, ou le chemin s'arrête plus loin, au bout d'une rocade par exemple.
+Ce qu'il signifie : une adresse active est branchée sur une prise dont le chemin, côté panneau, ne mène à aucun port d'équipement : la prise n'est reliée à aucun port de panneau, ce port n'a pas de cordon, le chemin s'arrête plus loin, au bout d'une rocade par exemple, ou un objet retiré (équipement, panneau, rocade ou prise) le coupe.
 
 Exemple de raison : « Prise R.05 non brassée » (l'imprimante de l'accueil du Siège, dans la démonstration).
 

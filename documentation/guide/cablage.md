@@ -95,7 +95,7 @@ Sous le dessin, le tableau **Ports** donne les mêmes informations, une ligne pa
 | **Port**            | Le numéro du port.                                                                                                                                                         |
 | **Prise ou rocade** | Ce qui arrive à l'arrière du port : le libellé de la prise et son étage, la rocade et le port à son autre bout (« R-01 › PB-B 3 », le lieu dans l'infobulle), ou **Rien**. |
 | **Cordon**          | La couleur du cordon, **Brassé** sans couleur, ou **Non brassé**.                                                                                                          |
-| **En face**         | L'équipement et le port au bout du cordon ; le nom de l'équipement mène à sa page.                                                                                         |
+| **En face**         | L'équipement et le port au bout du cordon, ou le port de panneau en face (« vers PB-C 7 ») ; chacun mène à sa page.                                                        |
 | **Mode et VLAN**    | Ce que porte le port d'équipement : « Accès 10, voix 30 », ou **Aucun mode**.                                                                                              |
 | **Écarts**          | Les écarts de câblage de ce port, avec leur raison.                                                                                                                        |
 | **Actions**         | Pour un `editor` ou un `admin` : modifier le cordon, brasser ou débrasser, relier ou détacher la prise.                                                                    |
@@ -156,7 +156,7 @@ Rôle : `reader`, `editor` ou `admin`.
 
 La page **Rocades** liste toutes les rocades : nom, site, type de câble et catégorie, les deux panneaux avec leur local, nombre de liens et statut. Elle se filtre par **Site** et par **Statut**.
 
-La page d'une rocade montre ses caractéristiques, puis ses **Liens** face à face, port par port. De chaque côté, la colonne **À l'avant** dit ce qui est brassé sur le port, ou **Non brassé**. La colonne **Chemin** donne le chemin complet qui passe par ce lien, d'un équipement à l'autre, ou jusqu'où il va.
+La page d'une rocade montre ses caractéristiques, puis ses **Liens** face à face, port par port. De chaque côté, la colonne **À l'avant** dit ce qui est brassé sur le port, ou **Non brassé**. La colonne **Chemin** donne le chemin complet qui passe par ce lien, d'un équipement à l'autre, ou jusqu'où il va de chaque côté ; **Non brassé** quand aucun des deux ports n'a de cordon.
 
 Exemple de la démonstration : la rocade R-01, en fibre multimode OM4, monte du panneau PB-FO, au rez-de-chaussée du Siège, au panneau PB-FO-1, au 1er étage. Elle a douze brins et quatre liens. Le premier porte la liaison montante de `sw-etage-1` : `sw-coeur-01 › 1/1/3 › PB-FO 1 › R-01 › PB-FO-1 1 › sw-etage-1 › 1/1/1`. Les trois autres sont libres des deux côtés.
 

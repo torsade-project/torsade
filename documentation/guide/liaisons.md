@@ -147,7 +147,7 @@ Rôle : `reader`, `editor` ou `admin`.
 
 Quand le câblage mène d'un bout d'une liaison à l'autre, à travers un panneau et une prise, ou des rocades et des cordons entre panneaux, il est le chemin physique de la liaison (voir [Le chemin câblé](cablage.md#le-chemin-câblé)). Dans la liste **Liaisons**, il s'affiche sous le support : « par PB-B 13 › B.13 » pour la liaison de `sw-etage-1` › `1/0/21` à `ap-etage-1` › `eth0`. Chaque étape mène à sa page, et son infobulle dit son lieu.
 
-Le chemin câblé ne remplace pas la liaison : il la confirme. Quand le câblage la contredit, ou qu'il reste en place pour une liaison retirée, Torsade le signale comme écart. Sur le schéma physique, une liaison au chemin câblé connu se dessine en deux traits, à travers son panneau (voir [Schémas](schemas.md)). Le chemin câblé d'une liaison agrégée est donné lien par lien, dans l'infobulle de son trait.
+Le chemin câblé ne remplace pas la liaison : il la confirme. Quand le câblage la contredit, ou qu'il reste en place pour une liaison retirée, Torsade le signale comme écart. Sur le schéma physique, une liaison au chemin câblé connu se dessine élément par élément, à travers les panneaux, les rocades et les cordons entre panneaux de son chemin (voir [Schémas](schemas.md)). Le chemin câblé d'une liaison agrégée est donné lien par lien, dans l'infobulle de son trait.
 
 ## Repérer les écarts d'une liaison
 
