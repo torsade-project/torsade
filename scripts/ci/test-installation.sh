@@ -118,8 +118,8 @@ timer_on() {
 check_activity_purge() {
     local days="$1"
     sql "INSERT INTO activity_log (description, event, created_at, updated_at) VALUES
-        ('ci-old', 'console.command', NOW() - INTERVAL $((days + 1)) DAY, NOW()),
-        ('ci-recent', 'console.command', NOW() - INTERVAL $((days - 1)) DAY, NOW())"
+        ('ci-old', 'console.command', UTC_TIMESTAMP() - INTERVAL $((days + 1)) DAY, UTC_TIMESTAMP()),
+        ('ci-recent', 'console.command', UTC_TIMESTAMP() - INTERVAL $((days - 1)) DAY, UTC_TIMESTAMP())"
     check "the purge of the activity log runs" systemctl start torsade-purge-activity.service
     check "it deletes the entry older than $days days" \
         test "$(sql "SELECT COUNT(*) FROM activity_log WHERE description = 'ci-old'")" = 0
@@ -162,10 +162,33 @@ current_version() {
     tr -d '[:space:]' < /opt/torsade/current/VERSION
 }
 
-# The names of the sites, in a digest: the data the tests change and expect
-# back.
+# The names of the sites and their dates, in a digest: the data the tests
+# change and expect back.
 data_digest() {
-    sql 'SELECT id, name FROM sites ORDER BY id' | sha256sum | cut -d ' ' -f 1
+    sql 'SELECT id, name, created_at, updated_at FROM sites ORDER BY id' | sha256sum | cut -d ' ' -f 1
+}
+
+# The dates of the sites, one in winter and one in summer, written in SQL in
+# the time of the machine, which the console of MariaDB keeps.
+write_dates() {
+    sql "UPDATE sites SET created_at = '2026-01-15 12:00:00', updated_at = '2026-07-15 12:00:00'"
+}
+
+# How many columns of the database are of a type.
+columns_of_type() {
+    sql "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'torsade' AND DATA_TYPE = '$1'"
+}
+
+# Whether a date of the database is the current time in UTC, within a minute.
+is_utc_now() {
+    local gap
+    gap="$(date -u -d "$1" +%s)" || return 1
+    gap="$(($(date +%s) - gap))"
+    [ "${gap#-}" -le 60 ]
+}
+
+last_backup() {
+    find /var/backups/torsade -mindepth 1 -maxdepth 1 -type d | sort | tail -n 1
 }
 
 mode_of() {
@@ -214,6 +237,12 @@ make_certificate() {
 # --- Install ------------------------------------------------------------------
 
 scenario_install() {
+    # Set before the installation, so that MariaDB starts with it: nothing of
+    # Torsade depends on the time zone of the machine. The second machine
+    # stays in UTC.
+    check "the machine is set to the time of Paris" timedatectl set-timezone Europe/Paris
+    timedatectl
+
     check "the archive matches its SHA256SUMS" bash -c 'cd /root/release && sha256sum --check SHA256SUMS'
     (cd /root && tar -xzf "$archive")
     hostname -I
@@ -485,6 +514,35 @@ scenario_login() {
     finish
 }
 
+# --- Dates, on a machine set to the time of Paris ---------------------------------
+
+scenario_dates() {
+    local zone spring='2027-03-28 02:30:00' account="email = 'camille.martin@example.test'"
+    zone="$(sql 'SELECT @@system_time_zone')"
+    echo "MariaDB: $zone"
+    check "MariaDB runs in the time of Paris" grep -qxE 'CET|CEST' <<< "$zone"
+    check "no column is a TIMESTAMP" test "$(columns_of_type timestamp)" = 0
+
+    # Between 2:00 and 3:00 that day, a time that does not exist in Paris:
+    # the clocks go forward. In UTC it is a time like any other.
+    check "a date of the hour skipped in March is written" \
+        sql "INSERT INTO activity_log (description, created_at, updated_at) VALUES ('ci-spring', '$spring', '$spring')"
+    check "and reads as it was written" \
+        test "$(sql "SELECT created_at FROM activity_log WHERE description = 'ci-spring'")" = "$spring"
+    sql "DELETE FROM activity_log WHERE description = 'ci-spring'"
+
+    # The dates the application writes.
+    sign_in camille.martin@example.test "$(cat "$state/admin-password")"
+    date -u
+    sql "SELECT last_login_at FROM users WHERE $account"
+    check "the application writes the date of a sign-in in UTC" \
+        is_utc_now "$(sql "SELECT last_login_at FROM users WHERE $account")"
+    check "and that of its entry in the activity log" \
+        is_utc_now "$(sql "SELECT MAX(created_at) FROM activity_log WHERE event = 'auth.login'")"
+
+    finish
+}
+
 # --- torsade:check, configuration, maintenance ------------------------------------
 
 scenario_check() {
@@ -527,7 +585,7 @@ scenario_check() {
     fi
     cat "$state/check.txt"
     check "and says what to correct" grep -q "Mettez dans ACTIVITY_LOG_RETENTION_DAYS" "$state/check.txt"
-    sql "INSERT INTO activity_log (description, created_at, updated_at) VALUES ('ci-old', NOW() - INTERVAL 2000 DAY, NOW())"
+    sql "INSERT INTO activity_log (description, created_at, updated_at) VALUES ('ci-old', UTC_TIMESTAMP() - INTERVAL 2000 DAY, UTC_TIMESTAMP())"
     check_not "the purge fails" systemctl start torsade-purge-activity.service
     check "and deletes nothing" test "$(sql "SELECT COUNT(*) FROM activity_log WHERE description = 'ci-old'")" = 1
     sql "DELETE FROM activity_log WHERE description = 'ci-old'"
@@ -584,7 +642,8 @@ scenario_resume() {
 
 scenario_backup() {
     # A few fictitious sites.
-    sql "INSERT INTO sites (name, created_at, updated_at) VALUES ('Site Essai Nord', NOW(), NOW()), ('Site Essai Sud', NOW(), NOW()), ('Site Essai Est', NOW(), NOW())"
+    sql "INSERT INTO sites (name) VALUES ('Site Essai Nord'), ('Site Essai Sud'), ('Site Essai Est')"
+    write_dates
     data_digest > "$state/data"
 
     # The service the timer starts each night.
@@ -594,7 +653,7 @@ scenario_backup() {
 
     # Confined, it makes the same backup as the command run by hand.
     local backup nightly
-    nightly="$(find /var/backups/torsade -mindepth 1 -maxdepth 1 -type d | sort | tail -n 1)"
+    nightly="$(last_backup)"
     sleep 1
     backup="$(torsade-backup)"
     if (cd "$nightly" && sha256sum --check --strict SHA256SUMS); then
@@ -627,7 +686,7 @@ scenario_backup() {
     check "the service runs whoever owns the old backups and the configuration" systemctl start torsade-backup.service
     chown root:torsade /etc/torsade/torsade.env
     check "it deletes the old backup" test ! -e "$old"
-    nightly="$(find /var/backups/torsade -mindepth 1 -maxdepth 1 -type d | sort | tail -n 1)"
+    nightly="$(last_backup)"
     check "its backup holds the settings" cmp "$nightly/configuration.env" "$backup/configuration.env"
     echo "$backup" > "$state/backup-path"
     ls -l "$backup"
@@ -718,8 +777,21 @@ return new class extends Migration
 EOF
 }
 
+# Takes the database back to the schema of version 0.21.1, through the
+# migration that converts its dates and any later one. The application
+# refuses to undo a migration in production: for this command alone, the
+# environment says otherwise, without the configuration in cache, which
+# would hide it, and with the account that may change the schema.
+roll_back_the_dates() {
+    local steps
+    steps="$(sql "SELECT COUNT(*) FROM migrations WHERE migration >= '2026_12_19_100000_convert_timestamp_columns_to_datetime'")"
+    APP_ENV=local APP_CONFIG_CACHE=/nonexistent/config.php DB_USERNAME=torsade_migration \
+        DB_PASSWORD="$(cat /etc/torsade/database-migration.password)" \
+        artisan migrate:rollback --force --step="$steps"
+}
+
 scenario_update() {
-    local step target update before
+    local step target update before former=""
 
     # As an installation of a version that did not purge the activity log:
     # neither its timer nor its setting.
@@ -729,6 +801,15 @@ scenario_update() {
     sed -i '/ACTIVITY_LOG_RETENTION_DAYS/d' /etc/torsade/torsade.env
     # And a timer its administrator turned off.
     systemctl disable --now torsade-purge-health-cache.timer
+    # And whose dates MariaDB converted from the time of the machine.
+    check "the conversion of the dates is undone" roll_back_the_dates
+    check "the dates are TIMESTAMP columns again" \
+        test "$(columns_of_type timestamp)" -gt 0 -a "$(columns_of_type datetime)" = 0
+    write_dates
+    check "MariaDB holds them an hour earlier in winter, two in summer" \
+        test "$(sql "SET time_zone = '+00:00'; SELECT DISTINCT created_at, updated_at FROM sites")" \
+        = $'2026-01-15 11:00:00\t2026-07-15 10:00:00'
+    check "they read as they were written" test "$(data_digest)" = "$(cat "$state/data")"
 
     for step in 1 2 3; do
         target="$(next_version "$version" "$step")"
@@ -741,7 +822,11 @@ scenario_update() {
         fi
         check "the version served is $target" test "$(current_version)" = "$target"
         check "a backup was made first" test "$(backups_count)" -gt "$before"
-        check "the data stay" test "$(data_digest)" = "$(cat "$state/data")"
+        if [ -z "$former" ]; then
+            former="$(last_backup)"
+        fi
+        check "no column is a TIMESTAMP" test "$(columns_of_type timestamp)" = 0
+        check "the data stay, dates included" test "$(data_digest)" = "$(cat "$state/data")"
         check "/up answers OK" test "$(health)" = 200
         check "torsade:check passes" artisan torsade:check
         check "the timer of the purge of the activity log is turned on" timer_on torsade-purge-activity.timer
@@ -763,6 +848,14 @@ scenario_update() {
     check "three versions at most" test "$(find /opt/torsade/releases -mindepth 1 -maxdepth 1 -type d | wc -l)" -le 3
     check "the migration of the updates ran" test "$(sql "SHOW TABLES LIKE 'update_probes'")" = update_probes
     current_version > "$state/version"
+
+    # The backup the first update made, before it converted the dates: they
+    # are converted once it is restored, on a machine of the same time zone.
+    check "that backup holds the dates as they were" \
+        test "$(zcat "$former/database.sql.gz" | grep -c '^  .created_at. timestamp ')" -gt 0
+    check "a backup made before the conversion is restored" torsade-restore --yes "$former"
+    check "no column is a TIMESTAMP" test "$(columns_of_type timestamp)" = 0
+    check "the data stay, dates included" test "$(data_digest)" = "$(cat "$state/data")"
 
     # A backup of the first version, restored on the last one: followed by
     # the migrations, with the account that may change the schema.
@@ -1165,7 +1258,9 @@ scenario_rebuild() {
     else
         fail "the backup of the first machine is restored on a new one"
     fi
-    check "the data are those of the first machine" test "$(data_digest)" = "$(cat /root/machine-1/data)"
+    check "this machine is in UTC, unlike the first one" test "$(sql 'SELECT @@system_time_zone')" = UTC
+    check "the data are those of the first machine, dates included" \
+        test "$(data_digest)" = "$(cat /root/machine-1/data)"
     check "the key of the application is that of the first machine" \
         cmp -s /root/machine-1/app-key <(grep '^APP_KEY=' /etc/torsade/torsade.env | sha256sum)
     check "the address stays that of this machine" test "$(grep '^APP_URL=' /etc/torsade/torsade.env)" = "$app_url"
@@ -1203,6 +1298,7 @@ case "${1:-}" in
     web) scenario_web ;;
     files) scenario_files ;;
     login) scenario_login ;;
+    dates) scenario_dates ;;
     check) scenario_check ;;
     resume) scenario_resume ;;
     backup) scenario_backup ;;
@@ -1215,7 +1311,7 @@ case "${1:-}" in
     rebuild) scenario_rebuild ;;
     terminal) scenario_terminal ;;
     *)
-        echo "Usage: $0 install|web|files|login|check|resume|backup|update|update-failures|accounts|proxy|nftables|authority|rebuild|terminal" >&2
+        echo "Usage: $0 install|web|files|login|dates|check|resume|backup|update|update-failures|accounts|proxy|nftables|authority|rebuild|terminal" >&2
         exit 2
         ;;
 esac

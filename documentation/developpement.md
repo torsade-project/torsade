@@ -225,7 +225,7 @@ Sous Windows, les deux scripts se lancent dans Git Bash, où `composer` doit êt
 
 Les scripts shell, ceux de `scripts/` comme ceux de `deploy/`, passent `shellcheck --external-sources` dans la CI. Sur le poste, `bash -n` en vérifie la syntaxe et `shellcheck` le reste.
 
-La CI construit et vérifie l'archive à chaque push, puis l'installe sur Debian 13, dans des conteneurs qui démarrent systemd comme une machine (`scripts/ci/test-installation.sh`) : installation et reprise, HTTPS, en-têtes, droits des fichiers, première connexion, `torsade:check`, sauvegarde et restauration, mises à jour et leurs échecs, certificat d'une autorité avec HSTS, reconstruction sur une machine neuve. Ces essais demandent Docker et ne tournent que dans la CI.
+La CI construit et vérifie l'archive à chaque push, puis l'installe sur Debian 13, dans des conteneurs qui démarrent systemd comme une machine (`scripts/ci/test-installation.sh`) : installation et reprise, HTTPS, en-têtes, droits des fichiers, première connexion, `torsade:check`, sauvegarde et restauration, mises à jour et leurs échecs, certificat d'une autorité avec HSTS, reconstruction sur une machine neuve. La première machine est réglée sur l'heure de Paris, les autres restent en temps universel : les dates doivent être les mêmes partout. Ces essais demandent Docker et ne tournent que dans la CI.
 
 ### Images de la CI
 
