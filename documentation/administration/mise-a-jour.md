@@ -35,6 +35,12 @@ Pour vérifier aussi qu'elle vient bien de Torsade, vérifiez son attestation de
 gh attestation verify torsade-X.Y.Z.tar.gz --repo torsade-project/torsade
 ```
 
+## Depuis une version antérieure à 0.22.0
+
+Les migrations de la version 0.22.0 convertissent toutes les colonnes de date de la base, pour que les dates ne dépendent plus du fuseau horaire de la machine. Chaque date reste celle que l'application affichait. La conversion prend quelques secondes, davantage si le journal d'activité est très long, pendant que l'application est en maintenance ; elle ne demande rien.
+
+La sauvegarde que la mise à jour fait d'abord garde l'ancien format des dates, comme toutes celles d'avant : elle se restaure sur une machine réglée sur le même fuseau horaire (voir [la sauvegarde d'une version antérieure à 0.22.0](sauvegarde-restauration.md#sauvegarde-dune-version-antérieure-à-0220)).
+
 ## En cas d'échec
 
 La base n'est jamais remise en arrière automatiquement : la commande dit ce qu'elle a laissé et quelle commande remet l'application en état.

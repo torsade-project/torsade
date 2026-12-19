@@ -82,6 +82,10 @@ return [
             'strict' => true,
             // Transactions and foreign keys require InnoDB, whatever the server default.
             'engine' => 'InnoDB',
+            // The application writes its dates in UTC. With the session in UTC
+            // too, NOW() and CURRENT_TIMESTAMP give the same time as the
+            // application, whatever the time zone of the machine.
+            'timezone' => '+00:00',
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],

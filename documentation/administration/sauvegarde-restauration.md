@@ -71,9 +71,29 @@ Après une mise à jour qui a échoué une fois la nouvelle version en service, 
 
 La commande note ce qu'elle fait dans `/var/log/torsade-restore.log` et dans le journal du système (`sudo journalctl -t torsade-restore`).
 
+### Sauvegarde d'une version antérieure à 0.22.0
+
+Depuis la version 0.22.0, les dates de la base sont enregistrées en temps universel et ne dépendent plus du fuseau horaire de la machine : une sauvegarde se restaure à l'identique sur une machine d'un autre fuseau.
+
+Dans une sauvegarde faite avant, les dates ont encore l'ancien format, que la restauration convertit selon le fuseau de la machine qui la reçoit. Restaurez-la sur une machine réglée sur le même fuseau que celle d'origine : sinon, toutes ses dates, celles du journal d'activité comprises, restent décalées de la différence entre les deux fuseaux. Le fichier `backup.info` de la sauvegarde donne sa version.
+
+Pour lire le fuseau d'une machine :
+
+```bash
+timedatectl
+```
+
+Pour le régler, avant d'installer Torsade :
+
+```bash
+sudo timedatectl set-timezone Europe/Paris
+```
+
+Si Torsade est déjà installé sur la machine, redémarrez-la ensuite, avant la restauration : MariaDB garde le fuseau avec lequel il a démarré.
+
 ## Reconstruction sur une machine neuve
 
-1. Installez Torsade sur la nouvelle machine, dans la même version que la sauvegarde ou une plus récente (voir [l'installation](installation.md)).
+1. Installez Torsade sur la nouvelle machine, dans la même version que la sauvegarde ou une plus récente (voir [l'installation](installation.md)). Pour une sauvegarde faite avant la version 0.22.0, réglez d'abord la machine sur le fuseau horaire de celle d'origine (voir [la sauvegarde d'une version antérieure à 0.22.0](#sauvegarde-dune-version-antérieure-à-0220)).
 2. Copiez-y le fichier de la sauvegarde et décompressez-le dans `/var/backups/torsade` :
 
     ```bash

@@ -13,6 +13,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Concerns\WritesDatesAsFormerVersions;
 use Tests\TestCase;
 
 /**
@@ -26,6 +27,8 @@ use Tests\TestCase;
  */
 class DiagramPositionsUpgradeTest extends TestCase
 {
+    use WritesDatesAsFormerVersions;
+
     /**
      * The first migration of the version: everything from it on is rolled
      * back to get the schema of version 0.13.0.
@@ -66,6 +69,8 @@ class DiagramPositionsUpgradeTest extends TestCase
         while (DB::table('migrations')->where('migration', self::FIRST_MIGRATION)->exists()) {
             $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
         }
+
+        $this->useTheTimeZoneOfTheServer();
     }
 
     /**
