@@ -231,7 +231,8 @@ jobs:
   # a machine does: the installation and its resumption, HTTPS, headers,
   # cookies, owners and modes, the first sign-in, torsade:check, backups
   # and restorations, updates and their failures, a certificate of an
-  # authority with HSTS, and a rebuild on a new machine.
+  # authority with HSTS, and a rebuild on a new machine. The first machine
+  # is set to the time of Paris, the others stay in UTC.
   installation:
     needs: archive
     runs-on: ubuntu-latest
@@ -292,6 +293,9 @@ jobs:
 
       - name: Sign in as the first administrator
         run: docker exec torsade-1 bash /root/ci/test-installation.sh login
+
+      - name: Check the dates on a machine set to the time of Paris
+        run: docker exec torsade-1 bash /root/ci/test-installation.sh dates
 
       - name: Check the configuration with torsade:check
         run: docker exec torsade-1 bash /root/ci/test-installation.sh check

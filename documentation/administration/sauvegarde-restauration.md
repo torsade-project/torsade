@@ -71,9 +71,38 @@ Après une mise à jour qui a échoué une fois la nouvelle version en service, 
 
 La commande note ce qu'elle fait dans `/var/log/torsade-restore.log` et dans le journal du système (`sudo journalctl -t torsade-restore`).
 
+### Sauvegarde d'une version antérieure à 0.22.0
+
+Depuis la version 0.22.0, les dates de la base sont enregistrées en temps universel et ne dépendent plus du fuseau horaire de la machine : une sauvegarde se restaure à l'identique sur une machine d'un autre fuseau.
+
+Dans une sauvegarde faite avant, les dates ont encore l'ancien format, que la restauration convertit selon le fuseau de la machine qui la reçoit. Restaurez-la sur une machine réglée sur le même fuseau que celle d'origine : sinon, toutes ses dates, celles du journal d'activité comprises, restent décalées de la différence entre les deux fuseaux. Le fichier `backup.info` de la sauvegarde donne sa version.
+
+Pour lire le fuseau d'une machine :
+
+```bash
+timedatectl
+```
+
+Si la machine d'origine n'existe plus et que vous ne connaissez pas son fuseau, la dernière ligne de l'export donne son heure locale à la fin de la sauvegarde ; `DATE`, dans `backup.info`, donne l'heure en temps universel. L'écart entre les deux est celui du fuseau à cette date, heure d'été comprise :
+
+```bash
+sudo zcat /var/backups/torsade/20261017T023000Z/database.sql.gz | tail -n 1
+sudo cat /var/backups/torsade/20261017T023000Z/backup.info
+```
+
+Pour régler celui de la nouvelle machine, avant d'installer Torsade :
+
+```bash
+sudo timedatectl set-timezone Europe/Paris
+```
+
+Si Torsade est déjà installé sur la machine, redémarrez-la ensuite, avant la restauration : MariaDB garde le fuseau avec lequel il a démarré.
+
+Une restauration faite dans un autre fuseau se corrige de la même façon : réglez le fuseau, redémarrez la machine, puis restaurez de nouveau la même sauvegarde. Gardez donc celle-ci jusqu'à ce que vous ayez vérifié les dates du journal d'activité.
+
 ## Reconstruction sur une machine neuve
 
-1. Installez Torsade sur la nouvelle machine, dans la même version que la sauvegarde ou une plus récente (voir [l'installation](installation.md)).
+1. Installez Torsade sur la nouvelle machine, dans la même version que la sauvegarde ou une plus récente (voir [l'installation](installation.md)). Pour une sauvegarde faite avant la version 0.22.0, réglez d'abord la machine sur le fuseau horaire de celle d'origine (voir [la sauvegarde d'une version antérieure à 0.22.0](#sauvegarde-dune-version-antérieure-à-0220)).
 2. Copiez-y le fichier de la sauvegarde et décompressez-le dans `/var/backups/torsade` :
 
     ```bash

@@ -18,6 +18,7 @@ use App\Models\Vlan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Concerns\WritesDatesAsFormerVersions;
 use Tests\TestCase;
 
 /**
@@ -31,6 +32,8 @@ use Tests\TestCase;
  */
 class StructuredAddressingUpgradeTest extends TestCase
 {
+    use WritesDatesAsFormerVersions;
+
     /**
      * The first migration of the version: everything from it on is rolled
      * back to get the schema of version 0.4.1.
@@ -113,6 +116,8 @@ class StructuredAddressingUpgradeTest extends TestCase
         while (DB::table('migrations')->where('migration', self::FIRST_MIGRATION)->exists()) {
             $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
         }
+
+        $this->useTheTimeZoneOfTheServer();
     }
 
     /**

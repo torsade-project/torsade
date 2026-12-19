@@ -149,6 +149,15 @@ Chaque page, pages d'erreur comprises, porte un en-tête `Content-Security-Polic
 
 Les tests de navigateur échouent sur tout refus de la politique, signalé par le navigateur.
 
+## Dates
+
+Les dates sont en temps universel (UTC) dans la base, quel que soit le fuseau horaire de la machine ; seul l'affichage les convertit, dans le fuseau de `APP_DISPLAY_TIMEZONE`.
+
+- Une colonne de date est un `DATETIME`, qui garde l'heure telle qu'elle est écrite : dans une migration, `dateTime()`, `datetimes()` ou `softDeletesDatetime()`, jamais `timestamp()`, `timestamps()` ni `softDeletes()`. MariaDB convertit un `TIMESTAMP` selon le fuseau de la session : une session qui n'est pas en temps universel, celle de la console `mariadb` ou d'un script, lirait et écrirait ces dates avec un décalage, et se verrait refuser celles de l'heure que le passage à l'heure d'été saute. Un test refuse toute colonne `TIMESTAMP`.
+- La connexion à MariaDB fixe le fuseau de la session à `+00:00` (`config/database.php`) : `NOW()` et une valeur par défaut `CURRENT_TIMESTAMP` donnent la même heure que l'application.
+
+Une base d'avant la version 0.22.0 a encore des colonnes `TIMESTAMP` : lancez `php artisan migrate` avant d'ouvrir l'application, qui lirait et écrirait sinon ses dates avec un décalage.
+
 ## Tests de navigateur
 
 Les parcours principaux sont rejoués dans un vrai navigateur, Chromium, piloté par Playwright : connexion et droits de chaque rôle, saisie au clavier, filtres et tris, plan d'adressage, norme et écarts, lieux, équipements, ports, agrégats et liaisons, câblage et chemin des prises, schémas physique et logique (navigation, export, placement à la main), accueil et ses modules, recherche et page de résultats, menu, thèmes clair et sombre, largeurs d'écran de 360 à 1920 pixels, focus au clavier. Les tests vérifient des comportements, avec des sélecteurs fondés sur les rôles et les libellés accessibles.
@@ -216,7 +225,7 @@ Sous Windows, les deux scripts se lancent dans Git Bash, où `composer` doit êt
 
 Les scripts shell, ceux de `scripts/` comme ceux de `deploy/`, passent `shellcheck --external-sources` dans la CI. Sur le poste, `bash -n` en vérifie la syntaxe et `shellcheck` le reste.
 
-La CI construit et vérifie l'archive à chaque push, puis l'installe sur Debian 13, dans des conteneurs qui démarrent systemd comme une machine (`scripts/ci/test-installation.sh`) : installation et reprise, HTTPS, en-têtes, droits des fichiers, première connexion, `torsade:check`, sauvegarde et restauration, mises à jour et leurs échecs, certificat d'une autorité avec HSTS, reconstruction sur une machine neuve. Ces essais demandent Docker et ne tournent que dans la CI.
+La CI construit et vérifie l'archive à chaque push, puis l'installe sur Debian 13, dans des conteneurs qui démarrent systemd comme une machine (`scripts/ci/test-installation.sh`) : installation et reprise, HTTPS, en-têtes, droits des fichiers, première connexion, `torsade:check`, sauvegarde et restauration, mises à jour et leurs échecs, certificat d'une autorité avec HSTS, reconstruction sur une machine neuve. La première machine est réglée sur l'heure de Paris, les autres restent en temps universel : les dates doivent être les mêmes partout. Ces essais demandent Docker et ne tournent que dans la CI.
 
 ### Images de la CI
 
@@ -282,7 +291,7 @@ La commande dépose `readme-home.png` et `readme-physical-diagram.png` dans `tes
 - Fins de ligne LF dans tout le dépôt, imposées par `.gitattributes`, sauf pour les fichiers `.bat` et `.cmd` ; la CI refuse un fichier texte enregistré autrement. Les scripts shell s'exécutent sur Debian, où un retour chariot les casserait.
 - Avant chaque commit : `npm run build`, `vendor/bin/pint --test`, `vendor/bin/phpstan analyse`, `npm run check`, `npm run types:check`, les tests de la partie modifiée, `npm run docs:check` quand la documentation change, `shellcheck` quand un script shell change. Avant de pousser : la suite PHP complète et `npm run test:e2e`.
 - Les tests tournent sur MariaDB, base `torsade_test`, jamais sur SQLite. Chaque comportement a son test de fonctionnalité, y compris les refus : un utilisateur sans droit reçoit une erreur 403.
-- Une modification de schéma passe par une nouvelle migration ; une migration publiée n'est plus modifiée.
+- Une modification de schéma passe par une nouvelle migration ; une migration publiée n'est plus modifiée. Une colonne de date est un `DATETIME` (voir [les dates](#dates)).
 - Aucun appel réseau externe, ni à l'exécution ni à la compilation : pas de CDN, pas de police distante, pas de télémétrie.
 - Données de test et d'exemple fictives : jamais de plan IP, de société ou de personne réels.
 - Une nouvelle dépendance est justifiée : besoin couvert, alternative sans dépendance, état de maintenance du paquet.

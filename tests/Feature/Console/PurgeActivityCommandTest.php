@@ -185,27 +185,6 @@ class PurgeActivityCommandTest extends TestCase
         $this->assertSame([$old], Activity::query()->pluck('id')->all());
     }
 
-    public function test_the_command_of_the_package_follows_the_same_period(): void
-    {
-        config(['activitylog.clean_after_days' => 400]);
-
-        $this->entryAt($this->now->copy()->subDays(401));
-        $kept = $this->entryAt($this->now->copy()->subDays(399));
-
-        $this->assertSame(0, Artisan::call('activitylog:clean', ['--force' => true]));
-        $this->assertSame([$kept], Activity::query()->pluck('id')->all());
-    }
-
-    public function test_the_command_of_the_package_refuses_to_run_without_a_valid_period(): void
-    {
-        config(['activitylog.clean_after_days' => null]);
-
-        $old = $this->entryAt($this->now->copy()->subDays(2000));
-
-        $this->assertSame(1, Artisan::call('activitylog:clean', ['--force' => true]));
-        $this->assertSame([$old], Activity::query()->pluck('id')->all());
-    }
-
     public function test_an_entry_on_its_own_still_cannot_be_deleted_however_old(): void
     {
         $old = $this->entryAt($this->now->copy()->subDays(2000));

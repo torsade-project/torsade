@@ -20,9 +20,9 @@ return [
     | Days the entries are kept: 365 when the variable is missing or empty,
     | null when it is not a whole number from 180 to 1095. A daily timer
     | runs "torsade:purge-activity", which then deletes nothing and fails.
-    | The command of the package, "activitylog:clean", is not scheduled:
-    | without its --days option, it follows the same period, and refuses to
-    | run when there is none. The value is read as it is written: env() would
+    | The command of the package, "activitylog:clean", is disabled: its
+    | --days option ignores these bounds, and it deletes entries without
+    | writing that it did. The value is read as it is written: env() would
     | turn the word "null" into no value, thus into 365 days, for someone who
     | means that nothing is to be deleted.
     */
@@ -51,6 +51,7 @@ return [
 
     'actions' => [
         'log_activity' => LogActivityAction::class,
+        // Run by "torsade:purge-activity" only.
         'clean_log' => CleanActivityLogAction::class,
     ],
 
