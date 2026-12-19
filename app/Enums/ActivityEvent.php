@@ -146,6 +146,12 @@ enum ActivityEvent: string
     case JackCordUpdated = 'jack_cord.updated';
     case JackCordDeleted = 'jack_cord.deleted';
 
+    // A cord laid between two ports of patch panels, changed, and taken
+    // away: one entry per cord, with its two ends.
+    case PanelCordCreated = 'panel_cord.created';
+    case PanelCordUpdated = 'panel_cord.updated';
+    case PanelCordDeleted = 'panel_cord.deleted';
+
     // A trunk between two patch panels, and its links: those added or
     // taken away together give one entry on the trunk.
     case TrunkCreated = 'trunk.created';
@@ -294,6 +300,9 @@ enum ActivityEvent: string
             self::JackCordCreated => 'Port plugged into a jack',
             self::JackCordUpdated => 'Jack cord updated',
             self::JackCordDeleted => 'Port unplugged from a jack',
+            self::PanelCordCreated => 'Cord between panels laid',
+            self::PanelCordUpdated => 'Cord between panels updated',
+            self::PanelCordDeleted => 'Cord between panels taken away',
             self::TrunkCreated => 'Trunk created',
             self::TrunkUpdated => 'Trunk updated',
             self::TrunkDeleted => 'Trunk deleted',

@@ -79,7 +79,11 @@ class PatchPanelController extends Controller
             // What the window "Lay a trunk" chooses among, this panel being
             // its first one.
             ...TrunkController::windowOptions(),
-            'trunkPanels' => Inertia::optional(fn (): array => TrunkController::panelGroups($patchPanel->siteId())),
+            // The panels of the site, for that window and for the window
+            // "Patch to a panel"; then the ports of the one chosen there,
+            // each with what is at its front.
+            'sitePanels' => Inertia::optional(fn (): array => TrunkController::panelGroups($patchPanel->siteId())),
+            'oppositeFronts' => Inertia::optional(fn (): array => $request->oppositePanel() === null ? [] : self::fronts($request->oppositePanel(), $patchPanel->siteId())),
             // The jacks of the site of the panel that are not cabled yet,
             // on any of its floors: what one of its ports can be cabled to,
             // by building and floor.
@@ -98,6 +102,39 @@ class PatchPanelController extends Controller
             // for when it chooses one.
             'devicePorts' => Inertia::optional(fn (): array => $request->device() === null ? [] : self::devicePorts($request->device(), $patchPanel->siteId())),
         ]);
+    }
+
+    /**
+     * The ports of a panel of a site by number, each with what it is
+     * patched to at its front: a port of a device, a port of a panel, or
+     * nothing. No port for a panel of another site.
+     *
+     * @return list<array{number: int, cord: string|null}>
+     */
+    private static function fronts(int $panelId, int $siteId): array
+    {
+        return array_values(
+            PatchPanelPort::query()
+                ->where('patch_panel_id', $panelId)
+                ->whereHas('panel.room.floor.building', fn (Builder $query) => $query->where('site_id', $siteId))
+                ->with(['cord.port.device', 'panelCordEnd.cord.ends.panelPort.panel'])
+                ->orderBy('number')
+                ->get()
+                ->map(function (PatchPanelPort $port): array {
+                    $device = $port->cord?->port;
+                    $end = $port->panelCordEnd;
+
+                    return [
+                        'number' => $port->number,
+                        'cord' => match (true) {
+                            $device !== null => $device->device->name.' '.$device->name,
+                            $end !== null => $end->cord->portAt($end->end === 1 ? 2 : 1)->name(),
+                            default => null,
+                        },
+                    ];
+                })
+                ->all(),
+        );
     }
 
     /**

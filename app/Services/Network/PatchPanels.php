@@ -188,7 +188,7 @@ final class PatchPanels
     {
         $ports = $panel->ports()->where('number', '>', $after)->lockForUpdate()->get();
 
-        $taken = $this->cables->jacks($ports) + $this->cables->cords($ports);
+        $taken = $this->cables->jacks($ports) + $this->cables->fronts($ports);
         $trunks = $this->cables->trunks($ports);
 
         $busy = [];

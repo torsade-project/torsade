@@ -19,7 +19,7 @@ class PatchPanelShowRequest extends FormRequest
     }
 
     /**
-     * What the window "Patch" asks for, optional.
+     * What the windows "Patch" and "Patch to a panel" ask for, optional.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -28,11 +28,18 @@ class PatchPanelShowRequest extends FormRequest
         return [
             // The device whose ports the window lists.
             'device' => ['nullable', 'integer', Rule::exists('devices', 'id')],
+            // The panel whose ports the window lists.
+            'opposite' => ['nullable', 'integer', Rule::exists('patch_panels', 'id')],
         ];
     }
 
     public function device(): ?int
     {
         return $this->validated('device') === null ? null : (int) $this->validated('device');
+    }
+
+    public function oppositePanel(): ?int
+    {
+        return $this->validated('opposite') === null ? null : (int) $this->validated('opposite');
     }
 }

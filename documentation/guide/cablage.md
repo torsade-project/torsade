@@ -2,7 +2,7 @@
 
 # Câblage : panneaux, prises et brassage
 
-Cette page couvre le câblage d'un site : les panneaux de brassage et leurs ports, les rocades qui joignent deux panneaux, les prises murales, le câble capillaire qui relie une prise à un port de panneau, les cordons de brassage qui relient, dans la baie, un port de panneau à un port d'équipement, les cordons de prise qui branchent un équipement sur une prise, côté bureau, le chemin d'une prise jusqu'au VLAN qu'elle reçoit et le chemin câblé entre deux ports. Elle dit aussi où brancher une adresse sur une prise et ce que Torsade signale quand le câblage ne colle pas avec le reste.
+Cette page couvre le câblage d'un site : les panneaux de brassage et leurs ports, les rocades qui joignent deux panneaux, les prises murales, le câble capillaire qui relie une prise à un port de panneau, les cordons de brassage qui relient, dans la baie, un port de panneau à un port d'équipement, les cordons entre panneaux, les cordons de prise qui branchent un équipement sur une prise, côté bureau, le chemin d'une prise jusqu'au VLAN qu'elle reçoit et le chemin câblé entre deux ports. Elle dit aussi où brancher une adresse sur une prise et ce que Torsade signale quand le câblage ne colle pas avec le reste.
 
 Les exemples viennent des données de démonstration, fictives : le site Siège, son panneau PB-B au 1er étage, le switch `sw-etage-1`, les prises B.01 à B.16, et la borne `ap-etage-1`, branchée sur la prise B.13.
 
@@ -28,7 +28,7 @@ Règles communes :
 
 - une prise n'a qu'un port de panneau ;
 - l'arrière d'un port de panneau ne reçoit qu'un câble posé à demeure : le capillaire d'une prise ou un lien de rocade ;
-- un port de panneau n'a qu'un cordon de brassage, et une prise qu'un cordon de prise ;
+- l'avant d'un port de panneau ne reçoit qu'un cordon, vers un équipement ou vers un autre panneau, et une prise n'a qu'un cordon de prise ;
 - un port d'équipement n'a qu'un connecteur : un cordon de brassage ou un cordon de prise, jamais les deux ;
 - une prise, son panneau et les équipements brassés ou branchés sont du même site : un cordon ne relie pas deux sites.
 
@@ -82,7 +82,7 @@ La partie **Ports du panneau** dessine le panneau comme on le voit dans la baie 
 | **Cordon, sans prise ni rocade** | un cordon, mais rien à l'arrière.                  |
 | **Libre**                        | ni prise, ni rocade, ni cordon.                    |
 
-Un triangle sous une case signale un **Écart** sur ce port. La légende, au-dessus du dessin, montre chaque forme telle qu'elle est dessinée. Au survol, une case rappelle le numéro du port, son état, la prise ou la rocade et le port d'équipement au bout du cordon. Sur un écran étroit, le panneau défile dans son cadre, à la souris comme au clavier.
+Un triangle sous une case signale un **Écart** sur ce port. La légende, au-dessus du dessin, montre chaque forme telle qu'elle est dessinée. Au survol, une case rappelle le numéro du port, son état, la prise ou la rocade et le port au bout du cordon. Sur un écran étroit, le panneau défile dans son cadre, à la souris comme au clavier.
 
 Dans la démonstration, le panneau PB-A du Siège a ses six premiers ports en **Prise ou rocade, sans cordon** : ce sont les prises R.01 à R.06, pas encore brassées.
 
@@ -312,11 +312,27 @@ Un port d'équipement relié par une liaison à un autre équipement se brasse c
 - Vers un port de panneau sans prise, c'est une rocade, comme les fibres du panneau PB-FO du Siège, brassées vers les ports de remontée des switchs de cœur : `sw-coeur-01` `1/1/3` est brassé sur PB-FO 1.
 - Vers une prise, la liaison passe par cette prise. Quand l'équipement en face y est branché, le câblage est le chemin physique de la liaison (voir [Le chemin câblé](#le-chemin-câblé)) : dans la démonstration, `sw-etage-1` `1/0/21` est brassé vers B.13, où est branchée la borne `ap-etage-1`, à laquelle il est relié. Quand rien n'est branché sur la prise, Torsade le signale, et propose de brancher le port en face (voir [Repérer les écarts de câblage](#repérer-les-écarts-de-câblage)).
 
+## Brasser vers un panneau
+
+Rôle : `editor` ou `admin`.
+
+Un cordon entre panneaux va de l'avant d'un port de panneau à l'avant d'un autre, du même panneau ou d'un autre panneau du site. Il enchaîne deux rocades dans un local intermédiaire, ou relie deux prises. Sa saisie est facultative. Depuis la page d'un des deux panneaux :
+
+1. Sur la ligne d'un port non brassé, cliquez l'icône **Brasser vers un panneau**. Pour plusieurs ports consécutifs, cochez-les, puis cliquez **Brasser vers un panneau** dans la barre au-dessus du tableau.
+2. Choisissez le **Panneau** en face, parmi les panneaux du site qui ne sont pas retirés, groupés par local.
+3. Choisissez le **Port**, ou le **Premier port** pour une série : les ports suivent dans l'ordre, et l'aperçu **Cordons posés** montre chaque paire. Seuls les ports sans cordon sont proposés.
+4. Facultatif : une **Couleur** et une **Description**.
+5. Cliquez **Enregistrer**.
+
+La série est posée en entier, ou pas du tout : un port déjà brassé, d'un côté ou de l'autre, la fait refuser, en le nommant (« PB-C 3 est brassé vers PB-B 8 : débrassez-le d'abord. »). De même, un port qui a un cordon entre panneaux ne se brasse pas vers un équipement.
+
+Sur la page de chacun des deux panneaux, la colonne **En face** montre le port à l'autre bout : « vers PB-C 7 », le lieu dans l'infobulle. Le cordon se modifie et se débrasse depuis l'un ou l'autre, comme un cordon de brassage.
+
 ## Modifier un cordon
 
 Rôle : `editor` ou `admin`.
 
-Sur la ligne d'un port brassé, cliquez l'icône **Modifier le cordon**. La fenêtre rappelle le **Port du panneau** et le **Port de l'équipement**, et permet de changer la **Couleur** et la **Description**.
+Sur la ligne d'un port brassé, cliquez l'icône **Modifier le cordon**. La fenêtre rappelle le **Port du panneau** et le **Port de l'équipement**, ou le **Port du panneau en face**, et permet de changer la **Couleur** et la **Description**.
 
 Les deux bouts d'un cordon ne changent pas. Pour passer un cordon sur un autre port, débrassez le port, puis brassez-le de nouveau. Un cordon débrassé entre-temps par quelqu'un d'autre est signalé : « Ce cordon a été débrassé entre-temps : rechargez la page. »
 
@@ -327,7 +343,7 @@ Rôle : `editor` ou `admin`.
 Débrasser retire le cordon. Les deux ports restent ; la prise reste reliée au port de panneau.
 
 - Un port : cliquez l'icône **Débrasser** sur sa ligne, puis confirmez (**Débrasser ce port ?**).
-- Plusieurs ports, consécutifs ou non : cochez-les, cliquez **Débrasser** dans la barre au-dessus du tableau, puis confirmez (**Débrasser les ports cochés ?**). La confirmation nomme les cordons retirés par leurs deux bouts, dix au plus (« PB-B 1 ↔ sw-etage-1 › 1/0/1 »). Les ports cochés sans cordon sont laissés tels quels.
+- Plusieurs ports, consécutifs ou non : cochez-les, cliquez **Débrasser** dans la barre au-dessus du tableau, puis confirmez (**Débrasser les ports cochés ?**). La confirmation nomme les cordons retirés par leurs deux bouts, dix au plus (« PB-B 1 ↔ sw-etage-1 › 1/0/1 »). Les cordons vers un équipement et les cordons entre panneaux partent ensemble. Les ports cochés sans cordon sont laissés tels quels.
 
 Chaque cordon retiré a sa propre entrée dans le journal.
 
@@ -453,10 +469,12 @@ Ce qui est retiré, l'équipement, le panneau ou la prise, coupe le chemin.
 
 Rôle : `reader`, `editor` ou `admin`.
 
-Un écart ne refuse rien : il montre un câblage qui ne colle pas avec ce qui est déclaré autour. Torsade en signale huit sortes :
+Un écart ne refuse rien : il montre un câblage qui ne colle pas avec ce qui est déclaré autour. Torsade en signale dix sortes :
 
 - un cordon entre un panneau et un équipement rangés dans deux locaux différents ;
 - une rocade dont le type de câble ne correspond pas au connecteur d'un de ses panneaux, comme une fibre sur un panneau RJ45 ;
+- un cordon entre deux panneaux rangés dans deux locaux différents ;
+- un cordon entre un panneau RJ45 et un panneau fibre ;
 - deux ports câblés l'un à l'autre sans liaison, comme `sw-atelier-01` `1/0/9` et la borne `ap-atelier-1`, par PB-A 9 › H.03, à l'Atelier ; l'écart propose **Créer la liaison** ;
 - une liaison que le câblage contredit : le câblage d'un de ses ports mène ailleurs, comme pour `ap-etage-2`, branchée sur C.10, brassée vers `sw-etage-2` `1/0/16`, mais reliée à `1/0/21` ;
 - un câblage encore en place pour une liaison retirée, comme `ap-atelier-2` sur H.04 ;

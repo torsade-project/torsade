@@ -19,6 +19,7 @@ use App\Http\Controllers\Network\JackController;
 use App\Http\Controllers\Network\JackCordController;
 use App\Http\Controllers\Network\LinkController;
 use App\Http\Controllers\Network\LogicalDiagramController;
+use App\Http\Controllers\Network\PanelCordController;
 use App\Http\Controllers\Network\PatchCordController;
 use App\Http\Controllers\Network\PatchPanelController;
 use App\Http\Controllers\Network\PhysicalDiagramController;
@@ -44,6 +45,7 @@ use App\Models\IpRange;
 use App\Models\Jack;
 use App\Models\JackCord;
 use App\Models\Link;
+use App\Models\PanelCord;
 use App\Models\PatchCord;
 use App\Models\PatchPanel;
 use App\Models\Port;
@@ -199,6 +201,13 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('patch-cords/{patchCord}', [PatchCordController::class, 'destroy'])->can('delete', 'patchCord')->name('patch-cords.destroy');
     // Every port of a device unpatched at once, from the page of the device.
     Route::delete('devices/{device}/patch-cords', [PatchCordController::class, 'destroyAllOf'])->can('delete', PatchCord::class)->name('devices.patch-cords.destroy-all');
+
+    // The cords between panels, laid from the page of a panel, one or
+    // several consecutive ports at a time, changed, and taken away from
+    // either panel. A cord is taken by its identifier, as a jack cord is.
+    Route::post('patch-panels/{patchPanel}/panel-cords', [PanelCordController::class, 'store'])->can('create', PanelCord::class)->name('panel-cords.store');
+    Route::put('panel-cords/{panelCord}', [PanelCordController::class, 'update'])->whereNumber('panelCord')->can('update', PanelCord::class)->name('panel-cords.update');
+    Route::delete('panel-cords/{panelCord}', [PanelCordController::class, 'destroy'])->whereNumber('panelCord')->can('delete', PanelCord::class)->name('panel-cords.destroy');
 
     // The jack cords: a port of a device plugged into a wall jack, from the
     // line of the port, from the jack or from a deviation; changed, and

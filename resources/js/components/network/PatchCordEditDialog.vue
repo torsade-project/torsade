@@ -16,11 +16,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
+import { update as updatePanelCord } from '@/routes/panel-cords';
 import { update } from '@/routes/patch-cords';
 import type { PanelPort } from '@/types';
 
-// The colour and the description of a cord. Its two ends are shown and do
-// not change: to move a cord, the port is unpatched, then patched again.
+// The colour and the description of a cord, towards a port of a device or
+// towards a port of a panel. Its two ends are shown and do not change: to
+// move a cord, the port is unpatched, then patched again.
 const props = defineProps<{
     open: boolean;
     panel: { id: number; name: string };
@@ -31,6 +33,11 @@ const props = defineProps<{
 const emit = defineEmits<{
     close: [];
 }>();
+
+const cord = computed(() => props.port?.cord ?? null);
+const panelCord = computed(() => props.port?.panel_cord ?? null);
+// The cord of the port, whichever it is.
+const laid = computed(() => cord.value ?? panelCord.value);
 
 const form = useForm<{ color: string; description: string }>({
     color: '',
@@ -45,12 +52,10 @@ watch(
         }
 
         form.clearErrors();
-        form.color = props.port?.cord?.color ?? '';
-        form.description = props.port?.cord?.description ?? '';
+        form.color = laid.value?.color ?? '';
+        form.description = laid.value?.description ?? '';
     },
 );
-
-const cord = computed(() => props.port?.cord ?? null);
 
 // A cord unpatched in the meantime is told on the field "cord".
 const gone = computed<string | undefined>(
@@ -58,11 +63,13 @@ const gone = computed<string | undefined>(
 );
 
 const submit = (): void => {
-    if (!cord.value) {
+    if (!laid.value) {
         return;
     }
 
-    form.put(update(cord.value.id).url, {
+    const target = cord.value ? update : updatePanelCord;
+
+    form.put(target(laid.value.id).url, {
         preserveScroll: true,
         onSuccess: () => emit('close'),
     });
@@ -90,7 +97,7 @@ const onOpenChange = (open: boolean): void => {
 
                 <!-- The two ends, which the window does not change. -->
                 <dl
-                    v-if="port && cord"
+                    v-if="port && laid"
                     class="grid gap-x-4 gap-y-2 rounded-md bg-sunken px-3 py-2 text-sm sm:grid-cols-[auto_1fr]"
                     data-test="cord-ends"
                 >
@@ -103,13 +110,23 @@ const onOpenChange = (open: boolean): void => {
                             ({{ port.jack.label }})</template
                         >
                     </dd>
-                    <dt class="text-muted-foreground">
-                        {{ $t('Port of the device') }}
-                    </dt>
-                    <dd class="min-w-0 break-words">
-                        {{ cord.device.name }} ›
-                        <span class="font-mono">{{ cord.port.name }}</span>
-                    </dd>
+                    <template v-if="cord">
+                        <dt class="text-muted-foreground">
+                            {{ $t('Port of the device') }}
+                        </dt>
+                        <dd class="min-w-0 break-words">
+                            {{ cord.device.name }} ›
+                            <span class="font-mono">{{ cord.port.name }}</span>
+                        </dd>
+                    </template>
+                    <template v-else-if="panelCord">
+                        <dt class="text-muted-foreground">
+                            {{ $t('Port of the panel in front') }}
+                        </dt>
+                        <dd class="min-w-0 font-mono break-words">
+                            {{ panelCord.opposite.name }}
+                        </dd>
+                    </template>
                 </dl>
 
                 <InputError :message="gone" />

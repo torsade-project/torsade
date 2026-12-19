@@ -88,7 +88,7 @@ const look = (id: number): void => {
     // Only the panels are asked again, and the address of the page stays
     // what it is.
     router.reload({
-        only: ['trunkPanels'],
+        only: ['sitePanels'],
         data: { panels: id },
         preserveUrl: true,
         onStart: () => {

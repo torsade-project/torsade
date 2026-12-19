@@ -1,7 +1,14 @@
 <!-- torsade/resources/js/pages/patch-panels/Show.vue -->
 <script setup lang="ts">
 import { Head, Link, router, setLayoutProps, usePage } from '@inertiajs/vue3';
-import { Cable, Pencil, Plug, Unlink, Unplug } from '@lucide/vue';
+import {
+    Cable,
+    PanelTopDashed,
+    Pencil,
+    Plug,
+    Unlink,
+    Unplug,
+} from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
@@ -9,6 +16,8 @@ import Deviation from '@/components/network/Deviation.vue';
 import Fact from '@/components/network/Fact.vue';
 import FactBand from '@/components/network/FactBand.vue';
 import JackAttachDialog from '@/components/network/JackAttachDialog.vue';
+import PanelCordDialog from '@/components/network/PanelCordDialog.vue';
+import PanelPortFront from '@/components/network/PanelPortFront.vue';
 import PatchCordDialog from '@/components/network/PatchCordDialog.vue';
 import PatchCordEditDialog from '@/components/network/PatchCordEditDialog.vue';
 import PatchPanelDialog from '@/components/network/PatchPanelDialog.vue';
@@ -18,7 +27,7 @@ import StatusBadge from '@/components/network/StatusBadge.vue';
 import TrunkDialog from '@/components/network/TrunkDialog.vue';
 import { Button } from '@/components/ui/button';
 import { trans, transChoice } from '@/lib/i18n';
-import { show as showDevice } from '@/routes/devices';
+import { destroy as removePanelCord } from '@/routes/panel-cords';
 import {
     destroy as unpatchCord,
     destroyMany as unpatchCords,
@@ -35,14 +44,15 @@ import type {
     Option,
     PanelGroup,
     PanelPort,
+    PanelPortFrontChoice,
     PatchDevice,
     PatchPanel,
 } from '@/types';
 
 // A patch panel: where it is, its ports drawn as on the panel itself, and
 // for each port what ends at its back, the horizontal cable of a jack or a
-// link of a trunk, and the cord that leaves from its front, with the port
-// of the device it goes to and what that port carries.
+// link of a trunk, and the cord that leaves from its front, towards a port
+// of a device, with what that port carries, or towards a port of a panel.
 const props = defineProps<{
     panel: PatchPanel;
     // How the trunks that end on it differ from what its connector takes.
@@ -62,7 +72,10 @@ const props = defineProps<{
     // What the window "Lay a trunk" chooses among.
     trunkMedia: MediumOption[];
     trunkStatuses: Option[];
-    trunkPanels?: PanelGroup[];
+    // The panels of the site, which a trunk or a cord leads to, then the
+    // ports of the one chosen in the window "Patch to a panel".
+    sitePanels?: PanelGroup[];
+    oppositeFronts?: PanelPortFrontChoice[];
 }>();
 
 setLayoutProps({
@@ -148,6 +161,16 @@ const selectedPorts = computed<PanelPort[]>(() =>
     props.ports.filter((port) => selected.value.has(port.id)),
 );
 
+// Whether a port has a cord at its front, towards a device or a panel.
+const isPatched = (port: PanelPort): boolean =>
+    port.cord !== null || port.panel_cord !== undefined;
+
+// What a port is patched to, in words: "sw-etage-1 › 1/0/1", "PB-C 7".
+const frontName = (port: PanelPort | null): string =>
+    port?.cord
+        ? `${port.cord.device.name} › ${port.cord.port.name}`
+        : (port?.panel_cord?.opposite.name ?? '');
+
 // A series is made of ports that follow one another and have no cord yet.
 const seriesProblem = computed<string | null>(() => {
     const ports = selectedPorts.value;
@@ -162,7 +185,7 @@ const seriesProblem = computed<string | null>(() => {
         );
     }
 
-    if (ports.some((port) => port.cord !== null)) {
+    if (ports.some(isPatched)) {
         return trans('Some of the ports ticked are already patched.');
     }
 
@@ -172,7 +195,7 @@ const seriesProblem = computed<string | null>(() => {
 // The cords of the ports ticked, which "Unpatch" takes away: the ports
 // without a cord are left out.
 const selectedCords = computed<PanelPort[]>(() =>
-    selectedPorts.value.filter((port) => port.cord !== null),
+    selectedPorts.value.filter(isPatched),
 );
 
 // How many cords a confirmation names at most.
@@ -182,8 +205,7 @@ const CORDS_NAMED = 10;
 // sw-etage-1 › 1/0/1", ten at most, then how many more.
 const doomedCords = computed<string>(() => {
     const ends = selectedCords.value.map(
-        (port) =>
-            `${portName(port)} ↔ ${port.cord?.device.name ?? ''} › ${port.cord?.port.name ?? ''}`,
+        (port) => `${portName(port)} ↔ ${frontName(port)}`,
     );
     const shown = ends.slice(0, CORDS_NAMED).join(', ');
 
@@ -194,13 +216,27 @@ const doomedCords = computed<string>(() => {
         : shown;
 });
 
+// How many cords that is: one between two of the ports ticked is taken away
+// once.
+const doomedCount = computed<number>(() => {
+    const ids = new Set(
+        selectedCords.value.map((port) =>
+            port.cord
+                ? `device-${port.cord.id}`
+                : `panel-${port.panel_cord?.id}`,
+        ),
+    );
+
+    return ids.size;
+});
+
 const confirmingSeriesUnpatch = ref<boolean>(false);
 // Kept while the window fades out, so that its words do not change.
 const seriesUnpatchCount = ref<number>(0);
 const seriesUnpatchEnds = ref<string>('');
 
 const askSeriesUnpatch = (): void => {
-    seriesUnpatchCount.value = selectedCords.value.length;
+    seriesUnpatchCount.value = doomedCount.value;
     seriesUnpatchEnds.value = doomedCords.value;
     confirmingSeriesUnpatch.value = true;
 };
@@ -244,6 +280,21 @@ const patchSelection = (): void => {
     patchOpen.value = true;
 };
 
+// The same ports, patched to a panel instead of a device.
+const panelPatchOpen = ref<boolean>(false);
+
+const patchOneToPanel = (port: PanelPort): void => {
+    patching.value = [port];
+    fromSelection.value = false;
+    panelPatchOpen.value = true;
+};
+
+const patchSelectionToPanel = (): void => {
+    patching.value = selectedPorts.value;
+    fromSelection.value = true;
+    panelPatchOpen.value = true;
+};
+
 const patched = (): void => {
     if (fromSelection.value) {
         clearSelection();
@@ -270,14 +321,19 @@ const askUnpatch = (port: PanelPort): void => {
 
 const confirmUnpatch = (): void => {
     const cord = unpatching.value?.cord;
+    const panelCord = unpatching.value?.panel_cord;
 
     confirmingUnpatch.value = false;
 
-    if (!cord) {
+    if (!cord && !panelCord) {
         return;
     }
 
-    router.delete(unpatchCord(cord.id).url, {
+    const url = cord
+        ? unpatchCord(cord.id).url
+        : removePanelCord(panelCord?.id ?? 0).url;
+
+    router.delete(url, {
         preserveScroll: true,
         onError: (errors) =>
             toast.error(
@@ -438,6 +494,18 @@ const confirmDeletion = (): void => {
                         type="button"
                         variant="outline"
                         size="sm"
+                        :disabled="
+                            selected.size === 0 || seriesProblem !== null
+                        "
+                        data-test="patch-series-to-panel"
+                        @click="patchSelectionToPanel"
+                    >
+                        {{ $t('Patch to a panel') }}
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
                         :disabled="selectedCords.length === 0"
                         data-test="unpatch-series"
                         @click="askSeriesUnpatch"
@@ -562,10 +630,17 @@ const confirmDeletion = (): void => {
                                 }}</span>
                             </td>
                             <td class="whitespace-nowrap">
-                                <template v-if="port.cord">
-                                    <span v-if="port.cord.color">{{
-                                        port.cord.color
-                                    }}</span>
+                                <template v-if="isPatched(port)">
+                                    <span
+                                        v-if="
+                                            (port.cord ?? port.panel_cord)
+                                                ?.color
+                                        "
+                                        >{{
+                                            (port.cord ?? port.panel_cord)
+                                                ?.color
+                                        }}</span
+                                    >
                                     <span
                                         v-else
                                         class="text-muted-foreground"
@@ -578,18 +653,20 @@ const confirmDeletion = (): void => {
                             </td>
                             <td class="whitespace-nowrap">
                                 <span
-                                    v-if="port.cord"
+                                    v-if="isPatched(port)"
                                     data-test="panel-port-opposite"
                                 >
-                                    <Link
-                                        :href="showDevice(port.cord.device.id)"
-                                        class="link"
-                                        >{{ port.cord.device.name }}</Link
-                                    >
-                                    ›
-                                    <span class="font-mono text-sm">{{
-                                        port.cord.port.name
-                                    }}</span>
+                                    <PanelPortFront
+                                        :front="
+                                            port.panel_cord
+                                                ? {
+                                                      panel_port:
+                                                          port.panel_cord
+                                                              .opposite,
+                                                  }
+                                                : port.cord
+                                        "
+                                    />
                                 </span>
                             </td>
                             <td class="min-w-36">
@@ -619,10 +696,12 @@ const confirmDeletion = (): void => {
                                         type="button"
                                         variant="ghost"
                                         size="icon-xs"
-                                        :class="port.cord ? '' : 'invisible'"
-                                        :disabled="port.cord === null"
+                                        :class="
+                                            isPatched(port) ? '' : 'invisible'
+                                        "
+                                        :disabled="!isPatched(port)"
                                         :aria-hidden="
-                                            port.cord ? undefined : 'true'
+                                            isPatched(port) ? undefined : 'true'
                                         "
                                         :aria-label="
                                             $t(
@@ -638,8 +717,33 @@ const confirmDeletion = (): void => {
                                     >
                                         <Pencil aria-hidden="true" />
                                     </Button>
+                                    <!-- To a port of a panel, when the front
+                                         of the port is free. -->
                                     <Button
-                                        v-if="port.cord"
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon-xs"
+                                        :class="
+                                            isPatched(port) ? 'invisible' : ''
+                                        "
+                                        :disabled="isPatched(port)"
+                                        :aria-hidden="
+                                            isPatched(port) ? 'true' : undefined
+                                        "
+                                        :aria-label="
+                                            $t(
+                                                'Patch the port :port to a panel',
+                                                { port: port.number },
+                                            )
+                                        "
+                                        :title="$t('Patch to a panel')"
+                                        :data-test="`patch-to-panel-${port.number}`"
+                                        @click="patchOneToPanel(port)"
+                                    >
+                                        <PanelTopDashed aria-hidden="true" />
+                                    </Button>
+                                    <Button
+                                        v-if="isPatched(port)"
                                         type="button"
                                         variant="ghost"
                                         size="icon-xs"
@@ -743,7 +847,7 @@ const confirmDeletion = (): void => {
         :panel="panel"
         :media="trunkMedia"
         :statuses="trunkStatuses"
-        :panels="trunkPanels"
+        :panels="sitePanels"
         @close="layingTrunk = false"
     />
 
@@ -762,6 +866,16 @@ const confirmDeletion = (): void => {
         :device-ports="devicePorts"
         @saved="patched"
         @close="patchOpen = false"
+    />
+
+    <PanelCordDialog
+        :open="panelPatchOpen"
+        :panel="panel"
+        :ports="patching"
+        :panels="sitePanels"
+        :fronts="oppositeFronts"
+        @saved="patched"
+        @close="panelPatchOpen = false"
     />
 
     <ConfirmDialog
@@ -784,11 +898,10 @@ const confirmDeletion = (): void => {
         :title="$t('Unpatch this port?')"
         :description="
             $t(
-                'The cord from :port to :device :opposite is taken away; both ports stay.',
+                'The cord from :port to :opposite is taken away; both ports stay.',
                 {
                     port: unpatching ? portName(unpatching) : '',
-                    device: unpatching?.cord?.device.name ?? '',
-                    opposite: unpatching?.cord?.port.name ?? '',
+                    opposite: frontName(unpatching),
                 },
             )
         "

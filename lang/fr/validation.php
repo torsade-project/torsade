@@ -241,6 +241,7 @@ return [
         'name_pattern' => 'motif',
         'network' => 'adresse du réseau',
         'number' => 'numéro',
+        'opposite_panel_id' => 'panneau en face',
         'panel_a_id' => 'premier panneau',
         'panel_b_id' => 'second panneau',
         'password' => 'mot de passe',

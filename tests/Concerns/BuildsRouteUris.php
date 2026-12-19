@@ -24,6 +24,7 @@ use App\Models\User;
 use App\Models\Vlan;
 use Database\Factories\JackCordFactory;
 use Database\Factories\LinkFactory;
+use Database\Factories\PanelCordFactory;
 use Database\Factories\PatchCordFactory;
 use Database\Factories\TrunkFactory;
 use Illuminate\Routing\Route as RoutingRoute;
@@ -133,6 +134,11 @@ trait BuildsRouteUris
             PatchPanel::factory()->create(['room_id' => $trunkRoom->id, 'port_count' => 2]),
             links: [1 => 1],
         );
+        // A cord between the two ports of those panels left free.
+        $panelCord = PanelCordFactory::between(
+            $trunk->panelA->ports()->where('number', 2)->sole(),
+            $trunk->panelB->ports()->where('number', 2)->sole(),
+        );
 
         return [
             '{site}' => (string) $site->id,
@@ -157,6 +163,7 @@ trait BuildsRouteUris
             '{patchCord}' => (string) $cord->id,
             '{jackCord}' => (string) $jackCord->id,
             '{trunk}' => (string) $trunk->id,
+            '{panelCord}' => (string) $panelCord->id,
         ];
     }
 }

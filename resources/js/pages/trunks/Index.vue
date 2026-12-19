@@ -43,7 +43,7 @@ const props = defineProps<{
     trunkMedia: MediumOption[];
     trunkStatuses: Option[];
     // The panels of the site chosen in the window of a new trunk.
-    trunkPanels?: PanelGroup[];
+    sitePanels?: PanelGroup[];
 }>();
 
 const page = usePage();
@@ -252,7 +252,7 @@ const creating = ref<boolean>(false);
         :sites="sites"
         :media="trunkMedia"
         :statuses="trunkStatuses"
-        :panels="trunkPanels"
+        :panels="sitePanels"
         @close="creating = false"
     />
 </template>

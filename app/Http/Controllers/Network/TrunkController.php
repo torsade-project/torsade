@@ -72,7 +72,7 @@ class TrunkController extends Controller
             ...self::windowOptions(),
             // The panels of the site chosen in the window of a new trunk,
             // looked for when it chooses one.
-            'trunkPanels' => Inertia::optional(fn (): array => $request->panelsSite() === null ? [] : self::panelGroups($request->panelsSite())),
+            'sitePanels' => Inertia::optional(fn (): array => $request->panelsSite() === null ? [] : self::panelGroups($request->panelsSite())),
         ]);
     }
 
@@ -87,7 +87,7 @@ class TrunkController extends Controller
         $trunk->load(['site', 'panelA.room.floor.building', 'panelB.room.floor.building'])->loadCount('links');
 
         $links = $trunk->links()
-            ->with('ends.panelPort.cord.port.device')
+            ->with(['ends.panelPort.cord.port.device', 'ends.panelPort.panelCordEnd.cord.ends.panelPort.panel.room.floor.building'])
             ->get()
             ->each(function (TrunkLink $link) use ($trunk): void {
                 $link->portAt(1)->setRelation('panel', $trunk->panelA);
@@ -107,7 +107,7 @@ class TrunkController extends Controller
             ...self::windowOptions(),
             // What the window of the trunk chooses among, as long as it has
             // no link: its own panels are there, retired or not.
-            'trunkPanels' => Inertia::optional(fn (): array => self::panelGroups($trunk->site_id, [$trunk->panel_a_id, $trunk->panel_b_id])),
+            'sitePanels' => Inertia::optional(fn (): array => self::panelGroups($trunk->site_id, [$trunk->panel_a_id, $trunk->panel_b_id])),
         ]);
     }
 

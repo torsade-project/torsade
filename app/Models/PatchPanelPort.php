@@ -15,7 +15,7 @@ use Illuminate\Support\Carbon;
 /**
  * A port of a patch panel. Its back takes one cable laid once at most: the
  * horizontal cable of a jack, or a link of a trunk. Its front takes one
- * cord at most.
+ * cord at most: a patch cord towards a device, or a cord between panels.
  *
  * @property int $id
  * @property int $patch_panel_id
@@ -26,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property-read Jack|null $jack
  * @property-read PatchCord|null $cord
  * @property-read TrunkLinkEnd|null $trunkLinkEnd
+ * @property-read PanelCordEnd|null $panelCordEnd
  */
 #[Fillable(['patch_panel_id', 'number'])]
 class PatchPanelPort extends Model
@@ -79,6 +80,16 @@ class PatchPanelPort extends Model
     }
 
     /**
+     * The end of a cord between panels the front of the port is, if any.
+     *
+     * @return HasOne<PanelCordEnd, $this>
+     */
+    public function panelCordEnd(): HasOne
+    {
+        return $this->hasOne(PanelCordEnd::class);
+    }
+
+    /**
      * The ports something ends on, at their back or at their front.
      *
      * @param  Builder<self>  $query
@@ -86,7 +97,7 @@ class PatchPanelPort extends Model
     #[Scope]
     protected function occupied(Builder $query): void
     {
-        $query->where(fn (Builder $query) => $query->has('jack')->orHas('trunkLinkEnd')->orHas('cord'));
+        $query->where(fn (Builder $query) => $query->has('jack')->orHas('trunkLinkEnd')->orHas('cord')->orHas('panelCordEnd'));
     }
 
     /**

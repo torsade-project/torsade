@@ -198,6 +198,8 @@ final class ActivityPresenter
             'label' => __('Label'),
             'location' => __('Location'),
             'panel_port' => __('Port of a panel'),
+            'panel_port_1' => __('Port of a panel, end 1'),
+            'panel_port_2' => __('Port of a panel, end 2'),
             'jack' => __('Jack'),
             'port' => __('Port'),
             'color' => __('Colour'),

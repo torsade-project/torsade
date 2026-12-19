@@ -40,7 +40,7 @@ const props = defineProps<{
     backs: [PanelPortBack[], PanelPortBack[]];
     trunkMedia: MediumOption[];
     trunkStatuses: Option[];
-    trunkPanels?: PanelGroup[];
+    sitePanels?: PanelGroup[];
 }>();
 
 setLayoutProps({
@@ -361,7 +361,7 @@ const confirmRemoval = (): void => {
         :trunk="trunk"
         :media="trunkMedia"
         :statuses="trunkStatuses"
-        :panels="trunkPanels"
+        :panels="sitePanels"
         @close="editing = false"
     />
 

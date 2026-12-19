@@ -34,7 +34,8 @@ use Illuminate\Validation\ValidationException;
  * A cord does not join two sites: a device that is patched does not move to
  * another site until its ports are unpatched, which can be done at once.
  * A port has one connector: a port plugged into a wall jack by a jack cord
- * is not patched, which is checked again when the cord is written.
+ * is not patched. Nor is a port of a panel whose front has a cord between
+ * panels. Both are checked again when the cord is written.
  *
  * @phpstan-type CordData array{color?: string|null, description?: string|null}
  */
@@ -46,6 +47,8 @@ final class PatchCords
 
     public function __construct(
         private readonly ChangeLog $log,
+        private readonly PanelPortCables $cables,
+        private readonly PanelCords $panelCords,
     ) {}
 
     /**
@@ -87,7 +90,7 @@ final class PatchCords
 
             $ports = $this->devicePorts($device, $firstPortId, $panelPorts->count());
 
-            $this->refusePatched($panel, $panelPorts, $device, $ports);
+            $this->refusePatched($panelPorts, $device, $ports);
 
             foreach ($panelPorts->values() as $index => $panelPort) {
                 $port = $ports[$index];
@@ -157,8 +160,9 @@ final class PatchCords
 
     /**
      * Unpatch several ports of a panel at once, consecutive or not: each
-     * cord is deleted, one entry of the activity log each, and the ports
-     * stay. The ports without a cord are left as they are.
+     * cord is deleted, one entry of the activity log each, towards a device
+     * or towards a panel, and the ports stay. The ports without a cord are
+     * left as they are.
      *
      * @param  list<int>  $panelPortIds
      * @return int How many cords were deleted.
@@ -188,7 +192,9 @@ final class PatchCords
                 ->sortBy(fn (PatchCord $cord): int => $cord->panelPort->number)
                 ->values();
 
-            if ($cords->isEmpty()) {
+            $between = $this->panelCords->deleteAmong($ports, $actor);
+
+            if ($cords->isEmpty() && $between === 0) {
                 throw ValidationException::withMessages(['panel_port_ids' => __('None of these ports is patched any more: reload the page.')]);
             }
 
@@ -201,7 +207,7 @@ final class PatchCords
                 $cord->delete();
             }
 
-            return $cords->count();
+            return $cords->count() + $between;
         }, 'panel_port_ids');
     }
 
@@ -351,7 +357,6 @@ final class PatchCords
         $ports = PatchPanelPort::query()
             ->where('patch_panel_id', $panel->id)
             ->whereKey($ids)
-            ->with(['cord.port.device', 'jack'])
             ->orderBy('number')
             ->lockForUpdate()
             ->get();
@@ -432,14 +437,16 @@ final class PatchCords
      *
      * @throws ValidationException
      */
-    private function refusePatched(PatchPanel $panel, Collection $panelPorts, Device $device, array $ports): void
+    private function refusePatched(Collection $panelPorts, Device $device, array $ports): void
     {
+        // The rows of the ports being locked, what is at their front is read
+        // as it is stored now: a cord laid since the transaction began is
+        // seen, towards a device or towards a panel.
+        $fronts = $this->cables->fronts($panelPorts);
+
         $taken = array_values($panelPorts
-            ->filter(fn (PatchPanelPort $port): bool => $port->cord !== null)
-            ->map(fn (PatchPanelPort $port): string => __(':port is patched to :target', [
-                'port' => $port->name(),
-                'target' => $port->cord === null ? '—' : $port->cord->port->device->name.' '.$port->cord->port->name,
-            ]))
+            ->filter(fn (PatchPanelPort $port): bool => isset($fronts[$port->id]))
+            ->map(fn (PatchPanelPort $port): string => __(':port is patched to :target', ['port' => $port->name(), 'target' => $fronts[$port->id]]))
             ->all());
 
         if ($taken !== []) {

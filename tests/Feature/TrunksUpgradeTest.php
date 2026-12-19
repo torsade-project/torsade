@@ -10,7 +10,8 @@ use Tests\TestCase;
 
 /**
  * An installation that knows the patch panels, the jacks and their cords is
- * upgraded to the trunks: the new tables are there, empty, and nothing of
+ * upgraded to the trunks and to the cords between panels: the new tables
+ * are there, empty, and nothing of
  * the cabling already recorded changes. Going back loses only what the
  * upgrade adds.
  *
@@ -30,7 +31,7 @@ class TrunksUpgradeTest extends TestCase
      *
      * @var list<string>
      */
-    private const array NEW_TABLES = ['trunks', 'trunk_links', 'trunk_link_ends'];
+    private const array NEW_TABLES = ['trunks', 'trunk_links', 'trunk_link_ends', 'panel_cords', 'panel_cord_ends'];
 
     /**
      * The tables of the cabling of the former version, and those it stands
@@ -157,6 +158,11 @@ class TrunksUpgradeTest extends TestCase
         DB::table('trunk_link_ends')->insert([
             ['trunk_link_id' => $link, 'patch_panel_port_id' => $ids['ports']['PB-A 2'], 'end' => 1],
             ['trunk_link_id' => $link, 'patch_panel_port_id' => $ids['ports']['PB-B 1'], 'end' => 2],
+        ]);
+        $cord = DB::table('panel_cords')->insertGetId(['color' => 'Jaune']);
+        DB::table('panel_cord_ends')->insert([
+            ['panel_cord_id' => $cord, 'patch_panel_port_id' => $ids['ports']['PB-A 2'], 'end' => 1],
+            ['panel_cord_id' => $cord, 'patch_panel_port_id' => $ids['ports']['PB-B 2'], 'end' => 2],
         ]);
 
         // Left out, the status is the one of a trunk in use.

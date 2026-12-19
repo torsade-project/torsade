@@ -9,6 +9,7 @@ use App\Enums\PortMode;
 use App\Enums\Status;
 use App\Models\IpAddress;
 use App\Models\Jack;
+use App\Models\PanelCord;
 use App\Models\PatchCord;
 use App\Models\PatchPanel;
 use App\Models\PatchPanelPort;
@@ -22,8 +23,9 @@ use App\Models\Vlan;
  * a panel and a device kept in two different rooms; an active address
  * plugged into a jack that is not patched; an address, active or planned,
  * whose VLAN the port at the end of its jack does not carry; a trunk whose
- * cable is not what the connector of its panels takes. What a cabled path
- * tells about links is told by App\Services\Network\CablingMap.
+ * cable is not what the connector of its panels takes; a cord between two
+ * panels of two rooms, or of copper and of fibre. What a cabled path tells
+ * about links is told by App\Services\Network\CablingMap.
  *
  * Nothing here is stored and nothing is refused: each deviation only makes
  * an imperfection visible, with its reason in words. The methods work on
@@ -44,7 +46,7 @@ final class CablingDeviations
      * What a port of a panel must be loaded with, besides its panel with
      * the room of the panel: its jack with the addresses plugged into it,
      * each with the VLAN of its subnet, and its cord with the port at the
-     * other end.
+     * other end, of a device or of a panel.
      *
      * @var list<string>
      */
@@ -54,6 +56,7 @@ final class CablingDeviations
         'cord.port.member.room.floor.building',
         'cord.port.aggregate.portVlans.vlan.site',
         'cord.port.portVlans.vlan.site',
+        'panelCordEnd.cord.ends.panelPort.panel.room.floor.building',
     ];
 
     /**
@@ -106,6 +109,10 @@ final class CablingDeviations
         if ($cord !== null) {
             $cord->setRelation('panelPort', $panelPort);
             $deviations = $this->ofCord($cord);
+        }
+
+        if ($panelPort->panelCordEnd !== null) {
+            $deviations = [...$deviations, ...$this->ofPanelCord($panelPort->panelCordEnd->cord)];
         }
 
         if ($jack !== null) {
@@ -255,6 +262,47 @@ final class CablingDeviations
                 'room' => $room,
             ]),
         )];
+    }
+
+    /**
+     * A cord between two panels: they are kept in two different rooms, or
+     * one takes copper and the other a fibre. Both are told from the port
+     * the cord was laid from, in the same words whichever panel is looked
+     * at. Its two ports must be loaded with their panels, each with its
+     * room, the floor and the building of the room.
+     *
+     * @return list<Deviation>
+     */
+    public function ofPanelCord(PanelCord $cord): array
+    {
+        $first = $cord->portAt(1)->panel;
+        $second = $cord->portAt(2)->panel;
+        $deviations = [];
+
+        if ($first->room_id !== $second->room_id) {
+            [$room, $opposite] = self::apart($first->room, $second->room);
+
+            $deviations[] = $this->deviation(
+                DeviationKind::PanelCordAcrossRooms,
+                __(':panel in :room, :other in :opposite', ['panel' => $first->name, 'room' => $room, 'other' => $second->name, 'opposite' => $opposite]),
+            );
+        }
+
+        $takes = [$first->connector->family(), $second->connector->family()];
+
+        if ($takes[0] !== null && $takes[1] !== null && $takes[0] !== $takes[1]) {
+            $deviations[] = $this->deviation(
+                DeviationKind::PanelCordConnectors,
+                __(':panel in :connector, :other in :opposite', [
+                    'panel' => $first->name,
+                    'connector' => $first->connector->inSentence(),
+                    'other' => $second->name,
+                    'opposite' => $second->connector->inSentence(),
+                ]),
+            );
+        }
+
+        return $deviations;
     }
 
     /**

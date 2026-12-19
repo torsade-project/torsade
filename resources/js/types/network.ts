@@ -466,13 +466,8 @@ export type PanelPort = {
     trunk_link?: {
         id: number;
         trunk: { id: number; name: string };
-        // The port at its other end, with the room of its panel.
-        opposite: {
-            id: number;
-            name: string;
-            panel_id: number;
-            place: string;
-        };
+        // The port at its other end.
+        opposite: PlacedPanelPort;
     };
     cord: {
         id: number;
@@ -483,6 +478,15 @@ export type PanelPort = {
         // What the port of the device carries; null without a mode.
         configuration: string | null;
     } | null;
+    // The cord between panels at its front, told when one is there instead
+    // of a patch cord.
+    panel_cord?: {
+        id: number;
+        color: string | null;
+        description: string | null;
+        // The port at its other end.
+        opposite: PlacedPanelPort;
+    };
     deviations: Deviation[];
 };
 
@@ -567,10 +571,28 @@ export type TrunkPanel = {
     connector_label: string;
 };
 
-// What a port of a panel is patched to at its front.
-export type PanelPortFront = {
-    device: { id: number; name: string };
-    port: { id: number; name: string };
+// What a port of a panel is patched to at its front: a port of a device, or
+// a port of a panel.
+export type PanelPortFront =
+    | {
+          device: { id: number; name: string };
+          port: { id: number; name: string };
+      }
+    | { panel_port: PlacedPanelPort };
+
+// A port of a panel named away from it, "PB-C 7", with the room it is in.
+export type PlacedPanelPort = {
+    id: number;
+    name: string;
+    panel_id: number;
+    place: string;
+};
+
+// A port of a panel as the window "Patch to a panel" offers it, with what it
+// is already patched to: "sw-etage-1 1/0/24", "PB-C 7".
+export type PanelPortFrontChoice = {
+    number: number;
+    cord: string | null;
 };
 
 // A link of a trunk: a port of its first panel face to face with a port of

@@ -406,7 +406,8 @@ final class NetworkPresenter
      * goes to and what that port carries. The jack must be loaded with its
      * floor and the building of the floor; the cord with its port, the
      * device of the port, its aggregate and the VLANs they carry; the link
-     * of a trunk with the relations of PANEL_PORT_TRUNK.
+     * of a trunk with the relations of PANEL_PORT_TRUNK; the cord between
+     * panels with its two ports and where their panels are.
      *
      * @param  list<array{kind: string, reason: string}>  $deviations
      * @return array<string, mixed>
@@ -416,6 +417,7 @@ final class NetworkPresenter
         $jack = $port->jack;
         $trunkLink = self::trunkLinkOf($port);
         $cord = $port->cord;
+        $panelCord = self::panelCordOf($port);
 
         return [
             'id' => $port->id,
@@ -439,6 +441,9 @@ final class NetworkPresenter
                 'port' => ['id' => $cord->port->id, 'name' => $cord->port->name, 'enabled' => $cord->port->enabled],
                 'configuration' => self::configurationOf($cord->port),
             ],
+            // At the front as well, when a cord leads to another panel
+            // instead of a device: told only when it does.
+            ...($panelCord === null ? [] : ['panel_cord' => $panelCord]),
             'deviations' => $deviations,
         ];
     }
@@ -473,6 +478,26 @@ final class NetworkPresenter
             'id' => $link->id,
             'trunk' => ['id' => $link->trunk->id, 'name' => $link->trunk->name],
             'opposite' => self::panelPortPlace($link->portAt($end->end === 1 ? 2 : 1)),
+        ];
+    }
+
+    /**
+     * The cord between panels at the front of a port: its colour, its
+     * description, and the port at the other end with where it is, "PB-C
+     * 7". The end of the cord must be loaded with the cord and its two
+     * ports, the panel of each with its room, its floor and its building.
+     *
+     * @return array{id: int, color: string|null, description: string|null, opposite: array{id: int, name: string, panel_id: int, place: string}}|null
+     */
+    private static function panelCordOf(PatchPanelPort $port): ?array
+    {
+        $end = $port->panelCordEnd;
+
+        return $end === null ? null : [
+            'id' => $end->cord->id,
+            'color' => $end->cord->color,
+            'description' => $end->cord->description,
+            'opposite' => self::panelPortPlace($end->cord->portAt($end->end === 1 ? 2 : 1)),
         ];
     }
 
@@ -528,7 +553,8 @@ final class NetworkPresenter
     /**
      * A link of a trunk, its two ports face to face, each with what is
      * patched at its front. Its ends must be loaded with their ports, the
-     * panel of each, and their cords with the port and the device of each.
+     * panel of each, and their cords, with the port and the device of each,
+     * or with the port of a panel at the other end and where it is.
      *
      * @return array<string, mixed>
      */
@@ -545,19 +571,25 @@ final class NetworkPresenter
     }
 
     /**
-     * What a port of a panel is patched to at its front; null without a
-     * cord.
+     * What a port of a panel is patched to at its front, a port of a device
+     * or a port of a panel; null without a cord.
      *
-     * @return array{device: array{id: int, name: string}, port: array{id: int, name: string}}|null
+     * @return array{device: array{id: int, name: string}, port: array{id: int, name: string}}|array{panel_port: array{id: int, name: string, panel_id: int, place: string}}|null
      */
     private static function frontOf(PatchPanelPort $port): ?array
     {
         $cord = $port->cord;
 
-        return $cord === null ? null : [
-            'device' => ['id' => $cord->port->device->id, 'name' => $cord->port->device->name],
-            'port' => ['id' => $cord->port->id, 'name' => $cord->port->name],
-        ];
+        if ($cord !== null) {
+            return [
+                'device' => ['id' => $cord->port->device->id, 'name' => $cord->port->device->name],
+                'port' => ['id' => $cord->port->id, 'name' => $cord->port->name],
+            ];
+        }
+
+        $panelCord = self::panelCordOf($port);
+
+        return $panelCord === null ? null : ['panel_port' => $panelCord['opposite']];
     }
 
     /**

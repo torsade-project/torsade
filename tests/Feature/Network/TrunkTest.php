@@ -553,9 +553,9 @@ class TrunkTest extends NetworkTestCase
             ->get(route('trunks.index', ['panels' => $this->office->id]))
             ->assertInertia(fn (Assert $page) => $page
                 // Nothing is looked for until the window asks.
-                ->missing('trunkPanels')
+                ->missing('sitePanels')
                 ->has('trunkMedia', 3)
-                ->reloadOnly('trunkPanels', fn (Assert $reload) => $reload->where('trunkPanels', [
+                ->reloadOnly('sitePanels', fn (Assert $reload) => $reload->where('sitePanels', [
                     ['room' => $this->groundRack->id, 'place' => 'Bâtiment principal › Rez-de-chaussée › Local technique', 'panels' => [
                         ['id' => PatchPanel::query()->where('name', 'ODF-1')->value('id'), 'name' => 'ODF-1', 'port_count' => 24, 'connector_label' => 'Fibre LC'],
                         ['id' => $this->near->id, 'name' => 'PB-A', 'port_count' => 12, 'connector_label' => 'RJ45'],

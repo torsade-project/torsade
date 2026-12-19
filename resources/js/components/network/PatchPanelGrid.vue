@@ -34,7 +34,7 @@ const labels = computed<Record<CellState, string>>(() => ({
 const stateOf = (port: PanelPort): CellState => {
     const cabled = port.jack !== null || port.trunk_link !== undefined;
 
-    if (port.cord !== null) {
+    if (port.cord !== null || port.panel_cord !== undefined) {
         return cabled ? 'patched' : 'cord';
     }
 
@@ -64,6 +64,7 @@ const cells = computed<Cell[]>(() =>
                 port.cord
                     ? `${port.cord.device.name} › ${port.cord.port.name}`
                     : null,
+                port.panel_cord ? port.panel_cord.opposite.name : null,
             ]
                 .filter(Boolean)
                 .join(' — '),

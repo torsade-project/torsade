@@ -14,6 +14,7 @@ use App\Models\IpAddress;
 use App\Models\Jack;
 use App\Models\JackCord;
 use App\Models\Link;
+use App\Models\PanelCord;
 use App\Models\PatchCord;
 use App\Models\PatchPanel;
 use App\Models\Room;
@@ -38,7 +39,7 @@ class NetworkAuthorizationTest extends NetworkTestCase
     private const PREFIXES = [
         'sites', 'addressing-rule', 'catalog-vlans', 'vlans', 'address-blocks', 'subnets', 'ip-ranges', 'ip-addresses',
         'buildings', 'floors', 'rooms', 'devices', 'device-templates', 'device-members', 'ports', 'port-aggregates', 'links',
-        'patch-panels', 'patch-panel-ports', 'jacks', 'patch-cords', 'jack-cords', 'trunks',
+        'patch-panels', 'patch-panel-ports', 'jacks', 'patch-cords', 'jack-cords', 'panel-cords', 'trunks',
     ];
 
     /**
@@ -97,10 +98,11 @@ class NetworkAuthorizationTest extends NetworkTestCase
         // devices, five for their ports, three for their aggregates and
         // four for the links between them; then four for the patch panels,
         // five for the jacks, two to cable a jack to a port of a panel,
-        // five for the patch cords, four for the jack cords, seven for the
-        // trunks and their links, and two for the layout of each of the
-        // physical and the logical diagrams of a site.
-        $this->assertCount(121, $routes);
+        // five for the patch cords, three for the cords between panels,
+        // four for the jack cords, seven for the trunks and their links,
+        // and two for the layout of each of the physical and the logical
+        // diagrams of a site.
+        $this->assertCount(124, $routes);
 
         foreach ($routes as $route) {
             $ability = $this->abilityOf($route);
@@ -132,7 +134,7 @@ class NetworkAuthorizationTest extends NetworkTestCase
         }
 
         // Every creation, update and deletion, and the forms that lead to them.
-        $this->assertSame(102, $checked);
+        $this->assertSame(105, $checked);
 
         // Nothing was touched.
         $this->assertDatabaseCount('addressing_rules', 0);
@@ -153,6 +155,9 @@ class NetworkAuthorizationTest extends NetworkTestCase
         $this->assertDatabaseCount('trunks', 1);
         $this->assertDatabaseCount('trunk_links', 1);
         $this->assertDatabaseCount('trunk_link_ends', 2);
+        $this->assertDatabaseCount('panel_cords', 1);
+        $this->assertDatabaseHas('panel_cords', ['color' => null]);
+        $this->assertDatabaseCount('panel_cord_ends', 2);
         $this->assertDatabaseCount('jacks', 2);
         $this->assertDatabaseMissing('jacks', ['patch_panel_port_id' => null]);
         $this->assertDatabaseCount('patch_cords', 1);
@@ -255,6 +260,7 @@ class NetworkAuthorizationTest extends NetworkTestCase
             Device::query()->delete();
             Jack::query()->delete();
             Trunk::query()->delete();
+            PanelCord::query()->delete();
             PatchPanel::query()->delete();
             Room::query()->delete();
             Floor::query()->delete();
