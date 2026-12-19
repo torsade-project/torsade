@@ -233,7 +233,7 @@ class CablingUpgradeTest extends TestCase
 
         foreach (self::TABLES as $table) {
             $tables[$table] = DB::table($table)->orderBy('id')->get()
-                ->map(fn (object $row): array => array_diff_key((array) $row, ['jack_id' => true]))
+                ->map(fn (object $row): array => array_diff_key((array) $row, ['jack_id' => true, 'grade' => true]))
                 ->all();
         }
 

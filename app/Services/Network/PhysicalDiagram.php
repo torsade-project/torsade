@@ -558,7 +558,7 @@ final class PhysicalDiagram
         return [
             'links_count' => count($links),
             'medium' => $first?->medium?->value,
-            'medium_label' => $first?->medium === null ? null : (string) __($first->medium->label()),
+            'medium_label' => $first?->mediumLabel(),
             'fibre' => in_array($first?->medium, [LinkMedium::FiberMultimode, LinkMedium::FiberSinglemode], true),
             'planned' => $links !== [] && array_all($links, fn (Link $link): bool => $link->status === Status::Planned),
         ];

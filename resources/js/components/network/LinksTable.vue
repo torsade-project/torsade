@@ -18,6 +18,7 @@ import type {
     DeviceLink,
     LinkEnd,
     LinkLine,
+    MediumOption,
     Option,
     StatusValue,
 } from '@/types';
@@ -33,7 +34,7 @@ import type {
 // so under its medium: "through PB-B 13 › B.13", which leads to the jack.
 const props = defineProps<{
     lines: LinkLine[];
-    media: Option[];
+    media: MediumOption[];
     statuses: Option[];
     canEdit: boolean;
     // The device whose page shows the table, if any.

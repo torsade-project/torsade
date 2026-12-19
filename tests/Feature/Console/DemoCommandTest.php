@@ -1007,10 +1007,10 @@ class DemoCommandTest extends TestCase
                 // two core switches to each other.
                 ['fw-siege › port2', 'sw-coeur-01 › 1/0/1', 'copper', 'active'],
                 ['fw-siege › port4', 'sw-coeur-02 › 1/0/1', 'copper', 'active'],
-                ['sw-coeur-01 › 1/1/4', 'sw-coeur-02 › 1/1/4', 'direct_attach', 'active'],
+                ['sw-coeur-01 › 1/1/4', 'sw-coeur-02 › 1/1/4', 'dac', 'active'],
                 // The stack, from each of its two members.
-                ['sw-serveurs › 1/1/1', 'sw-coeur-01 › 1/1/1', 'direct_attach', 'active'],
-                ['sw-serveurs › 2/1/1', 'sw-coeur-01 › 1/1/2', 'direct_attach', 'active'],
+                ['sw-serveurs › 1/1/1', 'sw-coeur-01 › 1/1/1', 'dac', 'active'],
+                ['sw-serveurs › 2/1/1', 'sw-coeur-01 › 1/1/2', 'dac', 'active'],
                 // The uplinks of the floors, one of them planned.
                 ['sw-etage-1 › 1/1/1', 'sw-coeur-01 › 1/1/3', 'fiber_multimode', 'active'],
                 ['sw-etage-2 › 1/1/1', 'sw-coeur-02 › 1/1/1', 'fiber_multimode', 'active'],

@@ -6,6 +6,7 @@ namespace Tests\Unit;
 
 use App\Enums\ActivityEvent;
 use App\Enums\AggregateProtocol;
+use App\Enums\CableGrade;
 use App\Enums\DeviceType;
 use App\Enums\GatewayPosition;
 use App\Enums\IpAssignment;
@@ -123,11 +124,19 @@ class EnumLabelsTest extends TestCase
                 ['value' => 'copper', 'label' => 'Cuivre'],
                 ['value' => 'fiber_multimode', 'label' => 'Fibre multimode'],
                 ['value' => 'fiber_singlemode', 'label' => 'Fibre monomode'],
-                ['value' => 'direct_attach', 'label' => 'Câble direct'],
+                ['value' => 'dac', 'label' => 'DAC (câble direct cuivre)'],
+                ['value' => 'aoc', 'label' => 'AOC (câble optique actif)'],
                 ['value' => 'other', 'label' => 'Autre'],
             ],
             LinkMedium::options(),
         );
+
+        // With its grade, and as the activity log of a former version holds
+        // it: a value that nothing writes any more.
+        $this->assertSame('Fibre monomode OS2', LinkMedium::FiberSinglemode->described(CableGrade::Os2));
+        $this->assertSame('Cuivre', LinkMedium::Copper->described(null));
+        $this->assertSame('Câble direct', __((string) LinkMedium::labelOfLogged('direct_attach')));
+        $this->assertNull(LinkMedium::labelOfLogged('wifi'));
     }
 
     public function test_every_connector_speed_and_power_standard_of_a_port_has_a_french_label(): void

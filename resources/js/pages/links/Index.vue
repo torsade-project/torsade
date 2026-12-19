@@ -11,7 +11,13 @@ import { trans } from '@/lib/i18n';
 import { formatCount } from '@/lib/numbers';
 import { index as devicesIndex } from '@/routes/devices';
 import { index } from '@/routes/links';
-import type { LinkFilters, LinkLine, Option, SiteOption } from '@/types';
+import type {
+    LinkFilters,
+    LinkLine,
+    MediumOption,
+    Option,
+    SiteOption,
+} from '@/types';
 
 defineOptions({
     layout: {
@@ -35,7 +41,7 @@ const props = defineProps<{
     filters: LinkFilters;
     sites: SiteOption[];
     statuses: Option[];
-    media: Option[];
+    media: MediumOption[];
 }>();
 
 const page = usePage();

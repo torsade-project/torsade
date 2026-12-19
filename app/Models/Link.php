@@ -5,6 +5,7 @@
 namespace App\Models;
 
 use App\Contracts\Auditable;
+use App\Enums\CableGrade;
 use App\Enums\LinkMedium;
 use App\Enums\Status;
 use Database\Factories\LinkFactory;
@@ -24,13 +25,14 @@ use LogicException;
  *
  * @property int $id
  * @property LinkMedium|null $medium
+ * @property CableGrade|null $grade
  * @property string|null $description
  * @property Status $status
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Collection<int, LinkEnd> $ends
  */
-#[Fillable(['medium', 'description', 'status'])]
+#[Fillable(['medium', 'grade', 'description', 'status'])]
 class Link extends Model implements Auditable
 {
     /** @use HasFactory<LinkFactory> */
@@ -52,6 +54,7 @@ class Link extends Model implements Auditable
     {
         return [
             'medium' => LinkMedium::class,
+            'grade' => CableGrade::class,
             'status' => Status::class,
         ];
     }
@@ -97,6 +100,15 @@ class Link extends Model implements Auditable
     }
 
     /**
+     * What carries the link, in words: "Multimode fibre OM4"; null when it
+     * is not known.
+     */
+    public function mediumLabel(): ?string
+    {
+        return $this->medium?->described($this->grade);
+    }
+
+    /**
      * How the activity log names the link, kept after it is deleted: its
      * two ends, each a port with its device.
      */
@@ -117,6 +129,7 @@ class Link extends Model implements Auditable
             'end_1' => $this->portAt(1)->auditLabel(),
             'end_2' => $this->portAt(2)->auditLabel(),
             'medium' => $this->medium?->value,
+            'grade' => $this->grade?->value,
             'status' => $this->status->value,
             'description' => $this->description,
         ];

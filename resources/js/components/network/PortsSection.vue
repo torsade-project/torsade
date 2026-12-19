@@ -29,6 +29,7 @@ import type {
     DeviceMember,
     LinkableDevices,
     LinkDraft,
+    MediumOption,
     OppositePorts,
     Option,
     PluggableJackGroup,
@@ -66,7 +67,7 @@ const props = defineProps<{
     // What the window "Link…" chooses among: the media and the statuses of
     // a link, the devices found for what was typed there and the free
     // ports of the one chosen.
-    linkMedia: Option[];
+    linkMedia: MediumOption[];
     linkStatuses: Option[];
     linkable?: LinkableDevices;
     oppositePorts?: OppositePorts | null;

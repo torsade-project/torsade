@@ -5,6 +5,7 @@
 namespace App\Services\Network;
 
 use App\Enums\ActivityEvent;
+use App\Enums\CableGrade;
 use App\Models\Device;
 use App\Models\Link;
 use App\Models\LinkEnd;
@@ -35,7 +36,7 @@ use Illuminate\Validation\ValidationException;
  * ports from opposite sides can cross. The database then gives one of them
  * up, and it is replayed.
  *
- * @phpstan-type LinkData array{medium?: string|null, status: string, description?: string|null}
+ * @phpstan-type LinkData array{medium?: string|null, grade?: string|null, status: string, description?: string|null}
  */
 final class Links
 {
@@ -104,8 +105,12 @@ final class Links
     }
 
     /**
-     * Change what a link is: its medium, its status and its description.
-     * Its ends do not change: another port is another link.
+     * Change what a link is: its medium with its grade, its status and its
+     * description. Its ends do not change: another port is another link.
+     *
+     * A grade goes with its medium: left out of what is given, the one the
+     * link has is kept as long as it is a grade of the medium, and erased
+     * with the change of medium otherwise.
      *
      * @param  LinkData  $data
      */
@@ -116,7 +121,7 @@ final class Links
 
             $before = $link->auditValues();
 
-            $link->fill($this->values($data));
+            $link->fill($this->values([...$data, 'grade' => array_key_exists('grade', $data) ? $data['grade'] : $link->grade?->value]));
             $link->save();
 
             $this->log->updated(ActivityEvent::LinkUpdated, $link, $before, $actor);
@@ -295,12 +300,17 @@ final class Links
 
     /**
      * @param  LinkData  $data
-     * @return array{medium: string|null, status: string, description: string|null}
+     * @return array{medium: string|null, grade: string|null, status: string, description: string|null}
      */
     private function values(array $data): array
     {
+        $medium = $this->blankToNull($data['medium'] ?? null);
+        $grade = CableGrade::tryFrom($data['grade'] ?? '');
+
         return [
-            'medium' => $this->blankToNull($data['medium'] ?? null),
+            'medium' => $medium,
+            // Never the grade of another medium.
+            'grade' => $grade !== null && $grade->medium()->value === $medium ? $grade->value : null,
             'status' => $data['status'],
             'description' => $this->blankToNull($data['description'] ?? null),
         ];

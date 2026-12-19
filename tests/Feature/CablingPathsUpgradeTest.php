@@ -177,7 +177,8 @@ class CablingPathsUpgradeTest extends TestCase
                 ->when($table === 'diagram_positions', fn ($query) => $query->select(self::FORMER_POSITION_COLUMNS))
                 ->orderBy('id')
                 ->get()
-                ->map(fn (object $row): array => (array) $row)
+                // The grade of a link is a column of a later version.
+                ->map(fn (object $row): array => array_diff_key((array) $row, ['grade' => true]))
                 ->all();
         }
 

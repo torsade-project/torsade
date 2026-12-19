@@ -3,7 +3,7 @@
 import { computed } from 'vue';
 import LinksTable from '@/components/network/LinksTable.vue';
 import { formatCount } from '@/lib/numbers';
-import type { LinkLine, Option } from '@/types';
+import type { LinkLine, MediumOption, Option } from '@/types';
 
 // The links of a device: each of its linked ports with the device and the
 // port it faces. The links between the ports of two aggregates are one
@@ -11,7 +11,7 @@ import type { LinkLine, Option } from '@/types';
 const props = defineProps<{
     device: { id: number; name: string; site_id: number };
     lines: LinkLine[];
-    media: Option[];
+    media: MediumOption[];
     statuses: Option[];
     canEdit: boolean;
 }>();

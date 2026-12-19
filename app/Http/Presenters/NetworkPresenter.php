@@ -753,7 +753,9 @@ final class NetworkPresenter
         return [
             'id' => $link->id,
             'medium' => $link->medium?->value,
-            'medium_label' => $link->medium === null ? null : __($link->medium->label()),
+            'grade' => $link->grade?->value,
+            // With its grade: "Multimode fibre OM4".
+            'medium_label' => $link->mediumLabel(),
             'status' => $link->status->value,
             // A link is feminine in French.
             'status_label' => __($link->status->label(feminine: true)),

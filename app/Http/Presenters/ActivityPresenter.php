@@ -6,6 +6,7 @@ namespace App\Http\Presenters;
 
 use App\Enums\ActivityEvent;
 use App\Enums\AggregateProtocol;
+use App\Enums\CableGrade;
 use App\Enums\DeviceType;
 use App\Enums\DiagramView;
 use App\Enums\GatewayPosition;
@@ -184,6 +185,7 @@ final class ActivityPresenter
             'end_1' => __('End 1'),
             'end_2' => __('End 2'),
             'medium' => __('Medium'),
+            'grade' => __('Grade'),
             'port_count' => __('Number of ports'),
             'category' => __('Category'),
             'label' => __('Label'),
@@ -223,7 +225,8 @@ final class ActivityPresenter
             $field === 'poe_type' && is_string($value) => __(PoeType::tryFrom($value)?->label() ?? $value),
             $field === 'mode' && is_string($value) => __(PortMode::tryFrom($value)?->label() ?? $value),
             $field === 'protocol' && is_string($value) => __(AggregateProtocol::tryFrom($value)?->label() ?? $value),
-            $field === 'medium' && is_string($value) => __(LinkMedium::tryFrom($value)?->label() ?? $value),
+            $field === 'medium' && is_string($value) => __(LinkMedium::labelOfLogged($value) ?? $value),
+            $field === 'grade' && is_string($value) => __(CableGrade::tryFrom($value)?->label() ?? $value),
             $field === 'gateway_position' && is_string($value) => __(GatewayPosition::tryFrom($value)?->label() ?? $value),
             $field === 'diagram' && is_string($value) => __(DiagramView::tryFrom($value)?->label() ?? $value),
             // The lengths of the rule are prefix lengths: written as such.

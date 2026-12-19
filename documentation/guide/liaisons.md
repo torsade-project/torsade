@@ -16,13 +16,29 @@ Règles :
 
 Une liaison a :
 
-| Champ           | Ce qu'il contient                                                                                                                |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| **Support**     | **Cuivre**, **Fibre multimode**, **Fibre monomode**, **Câble direct** ou **Autre** ; ou **Non précisé** quand on ne le sait pas. |
-| **Statut**      | **Prévue**, **Active** ou **Retirée**. **Active** est proposé par défaut.                                                        |
-| **Description** | Facultative, 1 000 caractères au plus.                                                                                           |
+| Champ           | Ce qu'il contient                                                                                                                                                            |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Support**     | **Cuivre**, **Fibre multimode**, **Fibre monomode**, **DAC (câble direct cuivre)**, **AOC (câble optique actif)** ou **Autre** ; ou **Non précisé** quand on ne le sait pas. |
+| **Catégorie**   | Facultative ; celle du câble, pour le cuivre et la fibre seulement (voir [Support et catégorie](#support-et-catégorie)).                                                     |
+| **Statut**      | **Prévue**, **Active** ou **Retirée**. **Active** est proposé par défaut.                                                                                                    |
+| **Description** | Facultative, 1 000 caractères au plus.                                                                                                                                       |
 
 Ses deux ports ne changent pas : pour brancher ailleurs, on supprime la liaison et on relie l'autre port.
+
+## Support et catégorie
+
+Le support dit ce qui porte la liaison. La catégorie, imprimée sur la gaine du câble, le précise :
+
+| Support                                                                 | Catégories                                                                |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| **Cuivre**                                                              | **Cat. 5e**, **Cat. 6**, **Cat. 6A**, **Cat. 7**, **Cat. 7A**, **Cat. 8** |
+| **Fibre multimode**                                                     | **OM1**, **OM2**, **OM3**, **OM4**, **OM5**                               |
+| **Fibre monomode**                                                      | **OS1**, **OS1a**, **OS2**                                                |
+| **DAC (câble direct cuivre)**, **AOC (câble optique actif)**, **Autre** | aucune                                                                    |
+
+- Le champ **Catégorie** ne propose que les catégories du support choisi, et disparaît pour un support qui n'en a pas. Changer de support efface une catégorie qui ne lui correspond plus.
+- Le support et sa catégorie se lisent ensemble partout où la liaison s'affiche : « Fibre multimode OM4 ».
+- Un DAC est un câble de cuivre aux connecteurs moulés, un AOC une fibre livrée avec ses émetteurs : tous deux vont directement d'un port à un autre, souvent dans la même baie.
 
 ## Relier un port à un autre équipement
 
@@ -32,7 +48,7 @@ Rôle : `editor` ou `admin`.
 2. La fenêtre **Relier un port** s'ouvre. Dans **Équipement d'en face**, tapez une partie du nom de l'autre équipement. Les équipements de tous les sites sont cherchés, sauf celui-ci ; chacun est montré avec son site, son type et son nombre de ports libres. Vingt équipements au plus sont listés : tapez davantage pour trouver les autres.
 3. Cliquez sur **Choisir** devant l'équipement voulu. Un équipement sans port libre ne peut pas être choisi. **Choisir un autre équipement** revient à la recherche.
 4. Sous **Port d'en face**, choisissez le port. Seuls les ports libres sont proposés, membre par membre, chacun avec le résumé de son mode et de ses VLAN, ou de ceux de son agrégat ; un port arrêté porte la mention **Désactivé**.
-5. Choisissez au besoin le **Support** et le **Statut**, ajoutez une **Description**.
+5. Choisissez au besoin le **Support**, sa **Catégorie** et le **Statut**, ajoutez une **Description**.
 6. Cliquez sur **Relier**.
 
 La liaison apparaît dans la section **Liaisons** des deux équipements, et dans la colonne **Liaison et cordon** de leurs ports.
@@ -50,7 +66,7 @@ Pour relier d'un coup plusieurs ports d'un équipement à autant de ports d'un a
 3. Cherchez et choisissez l'équipement d'en face, comme pour un seul port.
 4. Sous **Ports d'en face**, cochez autant de ports libres que de ports à relier, ni plus ni moins.
 5. La fenêtre montre les paires avant l'enregistrement : le premier port coché ici avec le premier port d'en face, et ainsi de suite, dans l'ordre de chaque équipement (membre, puis ordre du port), quel que soit l'ordre dans lequel vous avez coché.
-6. Choisissez le **Support** et le **Statut**, qui valent pour toutes les liaisons de la série, puis cliquez sur **Relier**.
+6. Choisissez le **Support**, sa **Catégorie** et le **Statut**, qui valent pour toutes les liaisons de la série, puis cliquez sur **Relier**.
 
 Règles :
 
@@ -59,14 +75,14 @@ Règles :
 - tout ou rien : si un port n'est plus libre au moment de l'enregistrement, aucune liaison n'est créée, et le refus nomme ce à quoi chaque port est déjà relié ;
 - une fois la série reliée, les ports ne sont plus cochés.
 
-Exemple de la démonstration : `sw-serveurs` › `1/1/1` et `2/1/1` sont reliés en série à `sw-coeur-01` › `1/1/1` et `1/1/2`, en **Câble direct**.
+Exemple de la démonstration : `sw-serveurs` › `1/1/1` et `2/1/1` sont reliés en série à `sw-coeur-01` › `1/1/1` et `1/1/2`, en **DAC (câble direct cuivre)**.
 
 ## Modifier une liaison
 
 Rôle : `editor` ou `admin`.
 
 1. Sur la page d'un des deux équipements, dans la section **Liaisons**, ou dans la liste **Liaisons**, cliquez sur le bouton **Modifier** de la ligne de la liaison.
-2. Dans **Modifier la liaison**, changez le **Support**, le **Statut** ou la **Description**.
+2. Dans **Modifier la liaison**, changez le **Support**, sa **Catégorie**, le **Statut** ou la **Description**.
 3. Cliquez sur **Enregistrer**. Vous restez sur la page d'où vous êtes parti.
 
 Les deux ports d'une liaison ne se modifient pas : pour la brancher ailleurs, supprimez-la et reliez l'autre port.
@@ -92,7 +108,7 @@ Sur la page d'un équipement qui a au moins un membre, la section **Liaisons** m
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | **Port**    | Le port de cet équipement, suivi entre parenthèses de son agrégat s'il en a un.                                                 |
 | **En face** | L'équipement et le port d'en face, le site d'en face quand ce n'est pas celui de l'équipement, et la description de la liaison. |
-| **Support** | Le support, ou **Non précisé**.                                                                                                 |
+| **Support** | Le support avec sa catégorie, ou **Non précisé**.                                                                               |
 | **Statut**  | **Prévue**, **Active** ou **Retirée**.                                                                                          |
 | **Écarts**  | Là où les deux bouts ne s'accordent pas (voir [Repérer les écarts d'une liaison](#repérer-les-écarts-dune-liaison)).            |
 

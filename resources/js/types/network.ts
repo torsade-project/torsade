@@ -9,6 +9,10 @@ export type Option<T extends string | number = string> = {
     label: string;
 };
 
+// A medium of a link or of a trunk, with the grades it can have: none for a
+// DAC, an AOC or any other cable.
+export type MediumOption = Option & { grades: Option[] };
+
 export type StatusValue = 'planned' | 'active' | 'retired';
 
 export type Site = {
@@ -860,8 +864,10 @@ export type LinkEnd = {
 // near end is the port of that device; elsewhere, its end 1.
 export type DeviceLink = {
     id: number;
-    // What carries it, when it is known.
+    // What carries it, when it is known, and its grade; in words, the two
+    // together: "Fibre multimode OM4".
     medium: string | null;
+    grade: string | null;
     medium_label: string | null;
     status: StatusValue;
     status_label: string;

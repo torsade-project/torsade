@@ -201,7 +201,7 @@ class LinkIndexTest extends NetworkTestCase
                     ['value' => 'active', 'label' => 'Active'],
                     ['value' => 'retired', 'label' => 'Retirée'],
                 ])
-                ->has('media', 5));
+                ->has('media', 6));
     }
 
     public function test_the_page_shows_the_deviations_of_each_link_named_from_nowhere_in_particular(): void

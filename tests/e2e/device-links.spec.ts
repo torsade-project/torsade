@@ -130,6 +130,15 @@ test('a port is linked to a port of another device, and the link is shown on bot
         /sw-etage-2\s*›\s*1\/1\/2\s*↔\s*sw-coeur-01\s*›\s*1\/0\/48/,
     );
     await expect(edition.getByLabel('Support')).toHaveValue('copper');
+    // The grades offered are those of the medium chosen; a medium that has
+    // none hides the field.
+    const grade = edition.getByLabel('Catégorie');
+
+    await grade.selectOption({ label: 'Cat. 6A' });
+    await edition
+        .getByLabel('Support')
+        .selectOption({ label: 'AOC (câble optique actif)' });
+    await expect(grade).toBeHidden();
     await expect(edition.getByLabel('Statut')).toHaveValue('planned');
     await expect(edition.getByLabel('Description')).toHaveValue(
         'Lien de secours du 2e étage',
@@ -137,10 +146,12 @@ test('a port is linked to a port of another device, and the link is shown on bot
     await edition
         .getByLabel('Support')
         .selectOption({ label: 'Fibre multimode' });
+    await expect(grade).toHaveValue('');
+    await grade.selectOption({ label: 'OM4' });
     await edition.locator('[data-test="save-link-edit"]').click();
     await expect(page.getByText('Liaison modifiée.')).toBeVisible();
     await expect(edition).toBeHidden();
-    await expect(near).toContainText('Fibre multimode');
+    await expect(near).toContainText('Fibre multimode OM4');
     await expect(near).not.toContainText('Cuivre');
 
     // And on the page of the other device, from its side.
@@ -238,7 +249,9 @@ test('two ports are linked as a series to an aggregate of the opposite device, w
         '2/1/1 ↔ sw-coeur-01 › 1/1/2',
     ]);
 
-    await dialog.getByLabel('Support').selectOption({ label: 'Câble direct' });
+    await dialog
+        .getByLabel('Support')
+        .selectOption({ label: 'DAC (câble direct cuivre)' });
     await save.click();
     await expect(page.getByText('2 liaisons créées.')).toBeVisible();
     // The ports ticked are linked: they are no longer ticked.
@@ -254,7 +267,7 @@ test('two ports are linked as a series to an aggregate of the opposite device, w
     await page.reload();
     await expect(aggregated).toContainText('Liaison agrégée, 2 liens');
     await expect(aggregated).toContainText(/sw-coeur-01\s*›\s*Po1/);
-    await expect(aggregated).toContainText('Câble direct');
+    await expect(aggregated).toContainText('DAC (câble direct cuivre)');
     await expect(aggregated.locator('[data-test="deviations"]')).toHaveCount(0);
     await expect(links.locator('[data-test="link-row"]')).toHaveCount(0);
 

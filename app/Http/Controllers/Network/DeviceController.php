@@ -256,7 +256,7 @@ class DeviceController extends Controller
             'linkDraft' => $this->linkDraft($request, $device),
             // Its links, the aggregated ones as one line each.
             'links' => $lines,
-            'linkMedia' => LinkMedium::options(),
+            'linkMedia' => LinkMedium::optionsWithGrades(),
             // What differs about its VLANs, its links and its aggregates,
             // object by object, for the list of the deviations of the page.
             'linkDeviations' => [

@@ -1374,10 +1374,10 @@ final class DemoData
             // The firewall, to each of the two core switches.
             ['fw-siege', ['port2'], 'sw-coeur-01', ['1/0/1'], 'copper', 'active', null],
             ['fw-siege', ['port4'], 'sw-coeur-02', ['1/0/1'], 'copper', 'active', null],
-            ['sw-coeur-01', ['1/1/4'], 'sw-coeur-02', ['1/1/4'], 'direct_attach', 'active', 'sw-coeur-02 a gardé l\'ancien VLAN 5 comme VLAN natif : écart conservé pour la démonstration.'],
+            ['sw-coeur-01', ['1/1/4'], 'sw-coeur-02', ['1/1/4'], 'dac', 'active', 'sw-coeur-02 a gardé l\'ancien VLAN 5 comme VLAN natif : écart conservé pour la démonstration.'],
             // The stack, by a link from each of its members: its
             // aggregate faces the one of the core switch.
-            ['sw-serveurs', ['1/1/1', '2/1/1'], 'sw-coeur-01', ['1/1/1', '1/1/2'], 'direct_attach', 'active', null],
+            ['sw-serveurs', ['1/1/1', '2/1/1'], 'sw-coeur-01', ['1/1/1', '1/1/2'], 'dac', 'active', null],
             // The uplinks of the floors.
             ['sw-etage-1', ['1/1/1'], 'sw-coeur-01', ['1/1/3'], 'fiber_multimode', 'active', null],
             ['sw-etage-2', ['1/1/1'], 'sw-coeur-02', ['1/1/1'], 'fiber_multimode', 'active', 'Le VLAN 40 des invités n\'est pas étiqueté côté sw-coeur-02 : écart conservé pour la démonstration.'],
