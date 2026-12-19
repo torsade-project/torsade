@@ -173,7 +173,7 @@ class PatchPanelTest extends NetworkTestCase
         $this->assertRefused($this->create(['port_count' => 0]), 'port_count');
         $this->assertRefused($this->create(['port_count' => 97]), 'port_count');
         $this->assertRefused($this->create(['port_count' => 'vingt']), 'port_count');
-        $this->assertRefused($this->create(['connector' => 'st']), 'connector');
+        $this->assertRefused($this->create(['connector' => 'fc']), 'connector');
         $this->assertRefused($this->create(['category' => str_repeat('a', 17)]), 'category');
         $this->assertRefused($this->create(['status' => 'broken']), 'status');
         $this->assertRefused($this->create(['description' => str_repeat('a', 1001)]), 'description');
@@ -184,13 +184,13 @@ class PatchPanelTest extends NetworkTestCase
         // At the limits, a panel is accepted, with each connector.
         $this->create(['name' => str_repeat('a', 64), 'port_count' => 96, 'category' => str_repeat('b', 16), 'description' => str_repeat('c', 1000)])->assertSessionHasNoErrors();
 
-        foreach (['lc', 'sc', 'other'] as $index => $connector) {
+        foreach (['lc', 'sc', 'st', 'mpo', 'other'] as $index => $connector) {
             $this->create(['name' => 'PB-'.$index, 'port_count' => 1, 'connector' => $connector, 'category' => ''])->assertSessionHasNoErrors();
         }
 
-        $this->assertSame([96, 1, 1, 1], PatchPanel::query()->orderBy('id')->pluck('port_count')->all());
+        $this->assertSame([96, 1, 1, 1, 1, 1], PatchPanel::query()->orderBy('id')->pluck('port_count')->all());
         $this->assertNull(PatchPanel::query()->where('name', 'PB-0')->value('category'));
-        $this->assertDatabaseCount('patch_panel_ports', 99);
+        $this->assertDatabaseCount('patch_panel_ports', 101);
     }
 
     public function test_the_name_of_a_panel_is_unique_within_its_room_whatever_its_case(): void
@@ -372,7 +372,7 @@ class PatchPanelTest extends NetworkTestCase
                     'status' => 'active', 'status_label' => 'Actif', 'description' => null,
                 ])
                 ->where('places.0.floors.1.rooms', [])
-                ->has('panelConnectors', 4));
+                ->has('panelConnectors', 6));
     }
 
     public function test_the_page_of_a_panel_lists_its_ports_with_their_jack_and_their_cord(): void
@@ -422,7 +422,7 @@ class PatchPanelTest extends NetworkTestCase
                 ->where('ports.2.cord.configuration', 'via Po1 : Trunk : 10')
                 ->where('ports.3.jack', null)
                 ->where('ports.3.cord', null)
-                ->has('connectors', 4)
+                ->has('connectors', 6)
                 ->has('statuses', 3));
 
         $this->actingAs($this->reader())->get(route('patch-panels.show', 999999))->assertNotFound();

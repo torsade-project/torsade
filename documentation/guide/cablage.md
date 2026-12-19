@@ -39,7 +39,7 @@ Un panneau est toujours rangé dans un local. Il se crée depuis la page du site
 2. Remplissez les champs :
     - **Nom** : tel qu'écrit sur le panneau, par exemple PB-A ; 64 caractères au plus ; unique dans le local, sans tenir compte des majuscules ;
     - **Nombre de ports** : de 1 à 96 ;
-    - **Connecteur** : **RJ45**, **Fibre LC**, **Fibre SC** ou **Autre** ;
+    - **Connecteur** : **RJ45**, **Fibre LC**, **Fibre SC**, **Fibre ST**, **Fibre MPO** ou **Autre** ;
     - **Catégorie** : facultative, par exemple 6A ; 16 caractères au plus ;
     - **Statut** : **Prévu**, **Actif** ou **Retiré** ;
     - **Description** : facultative.

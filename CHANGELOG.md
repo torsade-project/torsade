@@ -18,6 +18,7 @@ The update also installs and turns on the timer that deletes, each night, the en
 - The entries of the activity log, sign-ins included, are kept for a limited time: 365 days by default. They hold names and IP addresses, which are personal data, and were kept forever. Each night, a new timer, `torsade-purge-activity.timer`, runs the new command `torsade:purge-activity`, which deletes the older ones; when it deletes any, the log receives one entry, "Journal purgé", with their number and the period applied. The page of the activity log says how long entries are kept.
 - The variable `ACTIVITY_LOG_RETENTION_DAYS` of `/etc/torsade/torsade.env` sets that period, from 180 to 1095 days. A new installation writes it at 365; an update does not touch the file, and a missing or empty variable stands for 365. With any other value the purge deletes nothing and fails, and `torsade:check` says what to correct. The variable is one of the settings a backup keeps and `torsade-restore --configuration` brings back.
 - The medium of a link tells an AOC from a DAC, and takes the grade of the cable: Cat. 5e to Cat. 8 for copper, OM1 to OM5 for multimode fibre, OS1 to OS2 for single-mode fibre. The grade is shown with the medium, "Fibre multimode OM4".
+- The connector of a patch panel can be ST or MPO fibre.
 
 ### Changed
 

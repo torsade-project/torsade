@@ -13,6 +13,8 @@ enum PanelConnector: string
     case Rj45 = 'rj45';
     case Lc = 'lc';
     case Sc = 'sc';
+    case St = 'st';
+    case Mpo = 'mpo';
     case Other = 'other';
 
     /**
@@ -24,7 +26,22 @@ enum PanelConnector: string
             self::Rj45 => 'RJ45',
             self::Lc => 'LC fibre',
             self::Sc => 'SC fibre',
+            self::St => 'ST fibre',
+            self::Mpo => 'MPO fibre',
             self::Other => 'Other',
+        };
+    }
+
+    /**
+     * What the connector takes: copper or a fibre. Nothing is known of
+     * another connector, which is never compared.
+     */
+    public function family(): ?CableFamily
+    {
+        return match ($this) {
+            self::Rj45 => CableFamily::Copper,
+            self::Lc, self::Sc, self::St, self::Mpo => CableFamily::Fibre,
+            self::Other => null,
         };
     }
 

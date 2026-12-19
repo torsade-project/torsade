@@ -12,6 +12,7 @@ use App\Enums\GatewayPosition;
 use App\Enums\IpAssignment;
 use App\Enums\LinkMedium;
 use App\Enums\MemberRole;
+use App\Enums\PanelConnector;
 use App\Enums\PoeType;
 use App\Enums\PortConnector;
 use App\Enums\PortMode;
@@ -137,6 +138,26 @@ class EnumLabelsTest extends TestCase
         $this->assertSame('Cuivre', LinkMedium::Copper->described(null));
         $this->assertSame('Câble direct', __((string) LinkMedium::labelOfLogged('direct_attach')));
         $this->assertNull(LinkMedium::labelOfLogged('wifi'));
+    }
+
+    public function test_every_connector_of_a_panel_has_a_french_label_and_a_family(): void
+    {
+        $this->assertSame(
+            [
+                ['value' => 'rj45', 'label' => 'RJ45'],
+                ['value' => 'lc', 'label' => 'Fibre LC'],
+                ['value' => 'sc', 'label' => 'Fibre SC'],
+                ['value' => 'st', 'label' => 'Fibre ST'],
+                ['value' => 'mpo', 'label' => 'Fibre MPO'],
+                ['value' => 'other', 'label' => 'Autre'],
+            ],
+            PanelConnector::options(),
+        );
+
+        $this->assertSame(
+            ['rj45' => 'copper', 'lc' => 'fibre', 'sc' => 'fibre', 'st' => 'fibre', 'mpo' => 'fibre', 'other' => null],
+            array_map(fn (PanelConnector $connector): ?string => $connector->family()?->value, array_column(PanelConnector::cases(), null, 'value')),
+        );
     }
 
     public function test_every_connector_speed_and_power_standard_of_a_port_has_a_french_label(): void
