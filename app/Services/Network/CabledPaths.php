@@ -160,7 +160,7 @@ final class CabledPaths
 
         $this->loadFarEnds($fromPorts, $fromJacks);
 
-        return new CablingMap($fromPorts, $fromJacks, $graph->loops(), $pairs, $unplugged, $unpatched, $addressed);
+        return new CablingMap($fromPorts, $fromJacks, $graph->loops(), $pairs, $unplugged, $unpatched, $addressed, $graph->throughTrunks());
     }
 
     /**

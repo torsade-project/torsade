@@ -1034,6 +1034,112 @@ class LongCabledPathTest extends NetworkTestCase
         $this->assertSame(1, $diagram['summary']['deviations']);
     }
 
+    // --- The path through a link of a trunk ------------------------------------------------------------------------
+
+    public function test_the_page_of_a_trunk_shows_the_whole_path_through_each_link_whatever_it_reaches(): void
+    {
+        // As the page writes it: the device at its start, the steps, the
+        // device at its end.
+        $path = function (string $trunk): ?string {
+            $found = [];
+
+            $this->actingAs($this->reader())->get(route('trunks.show', $this->trunks[$trunk]))->assertOk()->assertInertia(function (Assert $page) use (&$found): void {
+                $found = $page->toArray()['props']['links'][0]['path'];
+            });
+
+            return $found === null ? null : implode(' › ', array_filter([
+                isset($found['from']) ? $found['from']['device']['name'].' '.$found['from']['port']['name'] : null,
+                ...array_column($found['steps'], 'name'),
+                isset($found['to']) ? $found['to']['device']['name'].' '.$found['to']['port']['name'] : null,
+            ]));
+        };
+
+        // Nothing patched at either end.
+        $this->trunk('R-01', 'PB-A 3', 'PB-B 3');
+        $this->assertNull($path('R-01'));
+
+        // Two trunks joined by a cord, no device yet: the same path on both.
+        $this->cable(['PB-B 3', 'PB-C 7', 'R-02', 'PB-D 7']);
+        $this->assertSame(['PB-A 3 › R-01 › PB-B 3 › PB-C 7 › R-02 › PB-D 7', 'PB-C 7 › R-02 › PB-D 7'], [$path('R-01'), substr((string) $path('R-02'), -strlen('PB-C 7 › R-02 › PB-D 7'))]);
+
+        // A jack at one end: the path starts from it.
+        $this->cable(['PB-D 7', 'PB-D 8', 'J.08']);
+        $this->assertSame('J.08 › PB-D 8 › PB-D 7 › R-02 › PB-C 7 › PB-B 3 › R-01 › PB-A 3', $path('R-01'));
+
+        // A device at the other: from the device. Retired, it cuts the path,
+        // which still tells the rest; so does a retired trunk.
+        $this->cable(['sw-a 1', 'PB-A 3']);
+        $this->assertSame('sw-a 1 › PB-A 3 › R-01 › PB-B 3 › PB-C 7 › R-02 › PB-D 7 › PB-D 8 › J.08', $path('R-01'));
+
+        Device::query()->whereKey($this->ports['sw-a 1']->device_id)->update(['status' => Status::Retired->value]);
+        $this->assertSame('J.08 › PB-D 8 › PB-D 7 › R-02 › PB-C 7 › PB-B 3 › R-01 › PB-A 3', $path('R-01'));
+
+        $this->trunks['R-02']->update(['status' => Status::Retired]);
+        $this->assertSame(['PB-A 3 › R-01 › PB-B 3 › PB-C 7 › R-02', 'J.08 › PB-D 8 › PB-D 7 › R-02'], [$path('R-01'), $path('R-02')]);
+
+        // In a ring, the ring.
+        $this->cable(['PB-A 5', 'R-03', 'PB-B 5']);
+        PanelCordFactory::between($this->panelPort('PB-B 5'), $this->panelPort('PB-A 5'));
+        $this->assertSame('PB-A 5 › R-03 › PB-B 5', $path('R-03'));
+    }
+
+    public function test_a_retired_device_starts_no_path_whichever_cord_was_laid_first(): void
+    {
+        // The cord of the retired device first.
+        $this->cable(['sw-a 1', 'PB-A 3', 'R-01', 'PB-B 3', 'sw-b 1']);
+        Device::query()->whereKey($this->ports['sw-a 1']->device_id)->update(['status' => Status::Retired->value]);
+
+        $map = $this->map();
+        $through = $map->throughTrunkLink($this->trunks['R-01']->links()->sole());
+
+        $this->assertSame([], $map->fromPort($this->port('sw-a 1'))?->elements);
+        $this->assertSame(['sw-b', 'PB-B 3 › R-01 › PB-A 3', null], [$through?->from?->device->name, $through?->through(), $through?->to]);
+
+        // Nothing is compared between its VLANs and the addresses behind it,
+        // which its jack does not reach any more either.
+        $this->cable(['sw-c 1', 'PB-C 1', 'J.01']);
+        $this->cable(['sw-c 2', 'PB-C 2', 'R-02', 'PB-D 2', 'PB-D 8', 'J.02']);
+
+        $offices = Vlan::factory()->create(['site_id' => $this->office->id, 'vid' => 10]);
+        $voice = Vlan::factory()->create(['site_id' => $this->office->id, 'vid' => 30]);
+        $subnet = $this->subnet('10.10.10.0/24', ['site_id' => $this->office->id, 'vlan_id' => $offices->id]);
+
+        foreach ([1, 2] as $number) {
+            $this->ports["sw-c {$number}"]->update(['mode' => PortMode::Access]);
+            PortVlan::factory()->create(['port_id' => $this->ports["sw-c {$number}"]->id, 'vlan_id' => $voice->id, 'tagged' => false]);
+            IpAddress::factory()->create(['subnet_id' => $subnet->id, 'address' => "10.10.10.5{$number}", 'jack_id' => $this->jacks["J.0{$number}"]->id]);
+        }
+
+        $told = function (): array {
+            $found = [];
+
+            $this->actingAs($this->reader())->get(route('devices.show', $this->ports['sw-c 1']->device_id))->assertInertia(function (Assert $page) use (&$found): void {
+                $found['device'] = array_merge(...array_map(fn (array $port): array => array_column($port['deviations'], 'kind'), $page->toArray()['props']['ports']));
+            });
+            $this->actingAs($this->reader())->get(route('jacks.index'))->assertInertia(function (Assert $page) use (&$found): void {
+                $found['jacks'] = array_merge(...array_map(fn (array $jack): array => array_column($jack['deviations'], 'kind'), $page->toArray()['props']['jacks']));
+            });
+
+            return $found;
+        };
+
+        $this->assertSame(['device' => array_fill(0, 2, 'address_vlan_not_carried'), 'jacks' => array_fill(0, 2, 'address_vlan_not_carried')], $told());
+
+        Device::query()->whereKey($this->ports['sw-c 1']->device_id)->update(['status' => Status::Retired->value]);
+
+        $this->assertSame(['device' => [], 'jacks' => array_fill(0, 2, 'address_on_unpatched_jack')], $told());
+    }
+
+    public function test_two_ports_of_one_device_cabled_to_each_other_have_no_link_to_create(): void
+    {
+        $this->cable(['sw-a 1', 'PB-A 3', 'R-01', 'PB-B 3', 'sw-a 2']);
+
+        $deviations = $this->map()->ofPort($this->port('sw-a 1'));
+
+        $this->assertSame(['sw-a 1 et sw-a 2 sont câblés par PB-A 3 › R-01 › PB-B 3, sans liaison'], self::reasons($deviations));
+        $this->assertArrayNotHasKey('action', $deviations[0]);
+    }
+
     // --- Volume -----------------------------------------------------------------------------------------------
 
     public function test_the_number_of_queries_does_not_depend_on_the_number_of_ports_cords_jacks_nor_trunks(): void

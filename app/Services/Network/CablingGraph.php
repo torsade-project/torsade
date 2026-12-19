@@ -113,7 +113,8 @@ final class CablingGraph
 
     /**
      * The path of every port of a device that has a connector, by the
-     * identifier of the port, in the order the ports were given.
+     * identifier of the port, in the order the ports were given. A port of
+     * a retired device leads nowhere.
      *
      * @return array<int, CabledPath>
      */
@@ -125,7 +126,9 @@ final class CablingGraph
             $next = $this->patched[$id] ?? $this->plugged[$id] ?? null;
 
             if ($next !== null) {
-                $paths[$id] = $this->follow($port, $next, inwards: true);
+                $paths[$id] = $port->device->status === Status::Retired
+                    ? new CabledPath($port, [], CabledPath::RETIRED, retired: $port->device->name)
+                    : $this->follow($port, $next, inwards: true);
             }
         }
 
@@ -186,6 +189,71 @@ final class CablingGraph
         }
 
         return $loops;
+    }
+
+    /**
+     * The path that goes through each link of a trunk, by the identifier of
+     * the link, from where it stops on one side to where it stops on the
+     * other: from a port of a device when there is one on a side, or else
+     * from a jack, or else from the end 1 of the trunk. Nothing for a link
+     * whose two ports have no cord, nor for one in a ring: see loops(). A
+     * retired trunk is not gone through: the path stops at it.
+     *
+     * @return array<int, CabledPath>
+     */
+    public function throughTrunks(): array
+    {
+        $paths = [];
+
+        foreach ($this->trunked as $id => $ends) {
+            $sides = [];
+
+            foreach ($ends as $panelPort) {
+                $sides[] = ['port' => $panelPort, 'path' => $this->follow(null, $panelPort, inwards: false), 'end' => $panelPort->trunkLinkEnd->end ?? 1];
+            }
+
+            // Both ports of the link are on the sites read: a trunk is
+            // within one site.
+            if (count($sides) !== 2 || $sides[0]['path']->end === CabledPath::LOOP) {
+                continue;
+            }
+
+            $patched = array_filter($sides, fn (array $side): bool => $side['port']->cord !== null || $side['port']->panelCordEnd !== null);
+
+            if ($patched === []) {
+                continue;
+            }
+
+            usort($sides, fn (array $a, array $b): int => [self::starts($a['path']), $a['end']] <=> [self::starts($b['path']), $b['end']]);
+
+            [$near, $far] = $sides;
+            $link = $near['port']->trunkLinkEnd?->link;
+
+            if ($link === null) {
+                continue;
+            }
+
+            $elements = [...array_reverse($near['path']->elements), $link];
+
+            $paths[$id] = $link->trunk->status === Status::Retired
+                ? new CabledPath($near['path']->to, $elements, CabledPath::RETIRED, retired: $link->trunk->name)
+                : new CabledPath($near['path']->to, [...$elements, ...$far['path']->elements], $far['path']->end, $far['path']->to, $far['path']->retired);
+        }
+
+        return $paths;
+    }
+
+    /**
+     * Which side a path is told from: the one of a device, then the one of
+     * a jack, then any other.
+     */
+    private static function starts(CabledPath $side): int
+    {
+        return match (true) {
+            $side->to !== null => 0,
+            $side->last() instanceof Jack => 1,
+            default => 2,
+        };
     }
 
     /**

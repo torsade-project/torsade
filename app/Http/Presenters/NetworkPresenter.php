@@ -579,8 +579,8 @@ final class NetworkPresenter
         return [
             'id' => $link->id,
             'ends' => [$end($link->portAt(1)), $end($link->portAt(2))],
-            // The whole path, from a port of a device, if any, to another
-            // one or to where it stops.
+            // The whole path, from a port of a device, if any, or from where
+            // it stops on that side, to another one or to where it stops.
             'path' => $path === null ? null : ['from' => $device($path->from), 'steps' => $path->steps(), 'to' => $device($path->to)],
             'deviations' => $deviations,
         ];

@@ -94,7 +94,8 @@ final class CablingMap
 
     /**
      * The path that goes through each link of a trunk, whatever it leads to:
-     * between two ports of devices, from one of them, or from a jack.
+     * between two ports of devices, in a ring, or from where it stops on one
+     * side to where it stops on the other.
      *
      * @var array<int, CabledPath>
      */
@@ -108,6 +109,7 @@ final class CablingMap
      * @param  list<Unplugged>  $unplugged
      * @param  list<Unpatched>  $unpatched
      * @param  list<Addressed>  $addressed
+     * @param  array<int, CabledPath>  $throughTrunks  The path through each link of a trunk something is patched to, by its identifier.
      */
     public function __construct(
         private readonly array $fromPorts = [],
@@ -117,6 +119,7 @@ final class CablingMap
         private readonly array $unplugged = [],
         private readonly array $unpatched = [],
         private readonly array $addressed = [],
+        array $throughTrunks = [],
     ) {
         foreach ($pairs as $index => $pair) {
             $this->pairsBy['port'][$pair['a']->id][] = $index;
@@ -158,14 +161,14 @@ final class CablingMap
         }
 
         // The path of a pair first, read from the port it is always told
-        // from; then the one of a port that leads nowhere, then of a jack.
-        foreach ([array_column($pairs, 'path'), $fromPorts, $fromJacks] as $paths) {
-            foreach ($paths as $path) {
-                foreach ($path->trunkLinks() as $trunkLink) {
-                    $this->through[$trunkLink->id] ??= $path;
-                }
+        // from, then a ring.
+        foreach ([...array_column($pairs, 'path'), ...$loops] as $path) {
+            foreach ($path->trunkLinks() as $trunkLink) {
+                $this->through[$trunkLink->id] ??= $path;
             }
         }
+
+        $this->through += $throughTrunks;
     }
 
     /**
@@ -559,21 +562,28 @@ final class CablingMap
      */
     private function unlinked(array $pair): array
     {
-        return [
+        $deviation = [
             'kind' => DeviationKind::CablingWithoutLink->value,
             'reason' => __(':first and :second are cabled by :path, without a link', [
                 'first' => self::named($pair['a']),
                 'second' => self::named($pair['b']),
                 'path' => $pair['path']->through(),
             ]),
-            'action' => [
+        ];
+
+        // A link joins two devices: between two ports of one, the members of
+        // a stack for instance, there is none to create.
+        if ($pair['a']->device_id !== $pair['b']->device_id) {
+            $deviation['action'] = [
                 'type' => self::CREATE_LINK,
                 'device' => $pair['a']->device_id,
                 'port' => $pair['a']->id,
                 'opposite_device' => $pair['b']->device_id,
                 'opposite_port' => $pair['b']->id,
-            ],
-        ];
+            ];
+        }
+
+        return $deviation;
     }
 
     /**
