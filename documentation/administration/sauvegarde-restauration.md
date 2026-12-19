@@ -83,13 +83,22 @@ Pour lire le fuseau d'une machine :
 timedatectl
 ```
 
-Pour le régler, avant d'installer Torsade :
+Si la machine d'origine n'existe plus et que vous ne connaissez pas son fuseau, la dernière ligne de l'export donne son heure locale à la fin de la sauvegarde ; `DATE`, dans `backup.info`, donne l'heure en temps universel. L'écart entre les deux est celui du fuseau à cette date, heure d'été comprise :
+
+```bash
+sudo zcat /var/backups/torsade/20261017T023000Z/database.sql.gz | tail -n 1
+sudo cat /var/backups/torsade/20261017T023000Z/backup.info
+```
+
+Pour régler celui de la nouvelle machine, avant d'installer Torsade :
 
 ```bash
 sudo timedatectl set-timezone Europe/Paris
 ```
 
 Si Torsade est déjà installé sur la machine, redémarrez-la ensuite, avant la restauration : MariaDB garde le fuseau avec lequel il a démarré.
+
+Une restauration faite dans un autre fuseau se corrige de la même façon : réglez le fuseau, redémarrez la machine, puis restaurez de nouveau la même sauvegarde. Gardez donc celle-ci jusqu'à ce que vous ayez vérifié les dates du journal d'activité.
 
 ## Reconstruction sur une machine neuve
 

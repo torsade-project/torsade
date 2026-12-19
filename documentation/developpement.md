@@ -153,7 +153,7 @@ Les tests de navigateur échouent sur tout refus de la politique, signalé par l
 
 Les dates sont en temps universel (UTC) dans la base, quel que soit le fuseau horaire de la machine ; seul l'affichage les convertit, dans le fuseau de `APP_DISPLAY_TIMEZONE`.
 
-- Une colonne de date est un `DATETIME`, qui garde l'heure telle qu'elle est écrite : dans une migration, `dateTime()`, `datetimes()` ou `softDeletesDatetime()`, jamais `timestamp()`, `timestamps()` ni `softDeletes()`. MariaDB convertit un `TIMESTAMP` selon le fuseau de la session : il refuserait les dates de l'heure que le passage à l'heure d'été saute, et une sauvegarde restaurée sur une machine d'un autre fuseau décalerait toutes les dates. Un test refuse toute colonne `TIMESTAMP`.
+- Une colonne de date est un `DATETIME`, qui garde l'heure telle qu'elle est écrite : dans une migration, `dateTime()`, `datetimes()` ou `softDeletesDatetime()`, jamais `timestamp()`, `timestamps()` ni `softDeletes()`. MariaDB convertit un `TIMESTAMP` selon le fuseau de la session : une session qui n'est pas en temps universel, celle de la console `mariadb` ou d'un script, lirait et écrirait ces dates avec un décalage, et se verrait refuser celles de l'heure que le passage à l'heure d'été saute. Un test refuse toute colonne `TIMESTAMP`.
 - La connexion à MariaDB fixe le fuseau de la session à `+00:00` (`config/database.php`) : `NOW()` et une valeur par défaut `CURRENT_TIMESTAMP` donnent la même heure que l'application.
 
 Une base d'avant la version 0.22.0 a encore des colonnes `TIMESTAMP` : lancez `php artisan migrate` avant d'ouvrir l'application, qui lirait et écrirait sinon ses dates avec un décalage.

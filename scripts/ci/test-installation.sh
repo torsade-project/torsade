@@ -237,9 +237,9 @@ make_certificate() {
 # --- Install ------------------------------------------------------------------
 
 scenario_install() {
-    # Set before the installation, so that MariaDB starts with it: nothing of
-    # Torsade depends on the time zone of the machine. The second machine
-    # stays in UTC.
+    # Set before the installation, so that MariaDB starts with it: the dates
+    # Torsade stores do not depend on the time zone of the machine. The
+    # second machine stays in UTC.
     check "the machine is set to the time of Paris" timedatectl set-timezone Europe/Paris
     timedatectl
 
@@ -790,6 +790,18 @@ roll_back_the_dates() {
         artisan migrate:rollback --force --step="$steps"
 }
 
+# Whether the export of a backup ends with the time of the machine: the date
+# of backup.info, which is in UTC, as the clock of the machine shows it.
+ends_in_time_of_machine() {
+    local written taken
+    written="$(zcat "$1/database.sql.gz" | tail -n 1 | sed -n 's/^-- Dump completed on *//p')"
+    [ -n "$written" ] || return 1
+    taken="$(date -d "$(sed -n 's/^DATE=//p' "$1/backup.info")" '+%F %T')" || return 1
+    echo "$written, $taken"
+    written="$(($(date -u -d "$written" +%s) - $(date -u -d "$taken" +%s)))"
+    [ "${written#-}" -le 60 ]
+}
+
 scenario_update() {
     local step target update before former=""
 
@@ -853,6 +865,11 @@ scenario_update() {
     # are converted once it is restored, on a machine of the same time zone.
     check "that backup holds the dates as they were" \
         test "$(zcat "$former/database.sql.gz" | grep -c '^  .created_at. timestamp ')" -gt 0
+    # As the documentation says, the last line of its export tells the time
+    # zone of the machine, next to the date in UTC of backup.info.
+    zcat "$former/database.sql.gz" | tail -n 1
+    grep '^DATE=' "$former/backup.info"
+    check "its export ends with the time of the machine" ends_in_time_of_machine "$former"
     check "a backup made before the conversion is restored" torsade-restore --yes "$former"
     check "no column is a TIMESTAMP" test "$(columns_of_type timestamp)" = 0
     check "the data stay, dates included" test "$(data_digest)" = "$(cat "$state/data")"
