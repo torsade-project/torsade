@@ -80,7 +80,7 @@ enum DeviationKind: string
     /** A cord between a panel that takes copper and one that takes fibres. */
     case PanelCordConnectors = 'panel_cord_connectors';
 
-    /** Two ports cabled to each other, neither of them linked. */
+    /** Ports of two devices cabled to each other, neither of them linked. */
     case CablingWithoutLink = 'cabling_without_link';
 
     /** A link one of whose ends is cabled to another port than its own. */
@@ -97,6 +97,9 @@ enum DeviationKind: string
 
     /** Trunks and cords between panels that form a ring. */
     case CablingLoop = 'cabling_loop';
+
+    /** Two ports of one member of a device cabled to each other. */
+    case MemberLoop = 'member_loop';
 
     /** A link whose path goes through a trunk of another medium. */
     case LinkMediumOfTrunk = 'link_medium_of_trunk';

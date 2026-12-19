@@ -1130,14 +1130,117 @@ class LongCabledPathTest extends NetworkTestCase
         $this->assertSame(['device' => [], 'jacks' => array_fill(0, 2, 'address_on_unpatched_jack')], $told());
     }
 
-    public function test_two_ports_of_one_device_cabled_to_each_other_have_no_link_to_create(): void
+    // --- Two ports of one device ------------------------------------------------------------------------------
+
+    /**
+     * Cable two ports of "sw-a" to each other: the second one is on a member
+     * of its own, or on the member of the first.
+     *
+     * @param  list<string>  $elements
+     * @return list<string>
+     */
+    private function cableOneDevice(array $elements, bool $otherMember): array
     {
-        $this->cable(['sw-a 1', 'PB-A 3', 'R-01', 'PB-B 3', 'sw-a 2']);
+        if ($otherMember) {
+            $member = DeviceMember::factory()->secondary()->create(['device_id' => $this->ports['sw-a 1']->device_id, 'position' => 2]);
+            $this->ports['sw-a 5'] = Port::factory()->create(['device_member_id' => $member->id, 'name' => '5', 'position' => 1]);
+        }
 
-        $deviations = $this->map()->ofPort($this->port('sw-a 1'));
+        $elements = [...array_slice($elements, 0, -1), $otherMember ? 'sw-a 5' : 'sw-a 2'];
 
-        $this->assertSame(['sw-a 1 et sw-a 2 sont câblés par PB-A 3 › R-01 › PB-B 3, sans liaison'], self::reasons($deviations));
-        $this->assertArrayNotHasKey('action', $deviations[0]);
+        $this->cable($elements);
+
+        return $elements;
+    }
+
+    /**
+     * What the pages tell of the cabling of "sw-a": on its ports, in its
+     * list of deviations, and on the jacks.
+     *
+     * @return array{ports: array<string, list<array<string, mixed>>>, list: array<string, list<array<string, mixed>>>, jacks: array<string, list<array<string, mixed>>>}
+     */
+    private function toldOnPages(): array
+    {
+        $reader = $this->reader();
+        $told = fn (array $items, string $by): array => array_filter(array_column($items, 'deviations', $by), fn (array $deviations): bool => $deviations !== []);
+
+        $device = (array) $this->actingAs($reader)->get(route('devices.show', $this->ports['sw-a 1']->device_id))->assertOk()->inertiaProps();
+        $jacks = (array) $this->actingAs($reader)->get(route('jacks.index'))->assertOk()->inertiaProps('jacks');
+
+        return ['ports' => $told($device['ports'], 'name'), 'list' => $told($device['linkDeviations'], 'label'), 'jacks' => $told($jacks, 'label')];
+    }
+
+    /**
+     * @param  list<string>  $elements
+     */
+    #[DataProvider('cablings')]
+    public function test_two_members_of_one_device_cabled_to_each_other_tell_nothing_and_show_their_path(array $elements): void
+    {
+        $elements = $this->cableOneDevice($elements, otherMember: true);
+        $map = $this->map();
+
+        $this->assertCount(1, $map->pairs());
+        $this->assertSame([], $map->ofPair($map->pairs()[0]));
+
+        // The path is the one of any cabling, read from either port.
+        $this->assertSame(self::written($elements), $map->fromPort($this->port('sw-a 1'))?->through());
+        $this->assertSame(self::written(array_reverse($elements)), $map->fromPort($this->port('sw-a 5'))?->through());
+
+        $this->assertSame(['ports' => [], 'list' => [], 'jacks' => []], $this->toldOnPages());
+
+        // Drawn whole, from the device back to itself, and nothing differs.
+        $diagram = $this->diagram();
+        $connections = array_values(array_unique(array_column($diagram['links'], 'connection')));
+
+        $this->assertCount(1, $connections);
+        $this->assertSame($elements, $this->readBack($diagram, $connections[0], 'sw-a 1')[0]);
+        $this->assertSame([], array_merge(...array_column($diagram['links'], 'deviations')));
+        $this->assertSame([0, 0], [$diagram['summary']['links'], $diagram['summary']['deviations']]);
+    }
+
+    /**
+     * @param  list<string>  $elements
+     */
+    #[DataProvider('cablings')]
+    public function test_two_ports_of_one_member_cabled_to_each_other_are_a_loop_without_an_action(array $elements): void
+    {
+        $elements = $this->cableOneDevice($elements, otherMember: false);
+        $expected = [['kind' => 'member_loop', 'reason' => "sw-a : 1 et 2 sont câblés l'un à l'autre, sur le même membre"]];
+
+        // On both ports, in the list of the device, and on each jack.
+        $this->assertSame([
+            'ports' => ['1' => $expected, '2' => $expected],
+            'list' => ['1' => $expected, '2' => $expected],
+            'jacks' => array_map(fn (): array => $expected, $this->jacks),
+        ], $this->toldOnPages());
+
+        // On the diagram, on the first cord of the cabling, and once.
+        $diagram = $this->diagram();
+        $telling = array_values(array_filter($diagram['links'], fn (array $line): bool => $line['deviations'] !== []));
+
+        $this->assertCount(1, $telling);
+        $this->assertContains($telling[0]['segment'], ['rack', 'panel_cord']);
+        $this->assertSame($expected, $telling[0]['deviations']);
+        $this->assertSame($elements, $this->readBack($diagram, $telling[0]['connection'], 'sw-a 1')[0]);
+        $this->assertSame([0, 1], [$diagram['summary']['links'], $diagram['summary']['deviations']]);
+    }
+
+    public function test_the_link_of_a_port_cabled_to_its_own_device_is_still_contradicted(): void
+    {
+        foreach ([true, false] as $otherMember) {
+            PatchCord::query()->delete();
+            $set = $otherMember ? ['sw-a 1', 'PB-A 3', 'R-01', 'PB-B 3', ''] : ['sw-a 1', 'PB-A 4', 'R-01', 'PB-B 4', ''];
+            $second = $this->cableOneDevice($set, $otherMember)[4];
+
+            $link = LinkFactory::between($this->ports['sw-a 1'], $this->ports['sw-c 1']);
+
+            // The link is told, once, and not the loop: which of the two is
+            // wrong is not known.
+            $this->assertSame(["Le câblage de sw-a 1 mène à {$second} ; la liaison, à sw-c 1"], self::reasons($this->map()->ofLink($this->link($link))));
+            $this->assertSame([[], []], [$this->map()->ofPort($this->port('sw-a 1')), $this->map()->ofPort($this->port($second))]);
+
+            $link->delete();
+        }
     }
 
     // --- Volume -----------------------------------------------------------------------------------------------

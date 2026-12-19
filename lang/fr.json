@@ -85,6 +85,7 @@
     ":device :port is already plugged into the jack :jack: unplug it first.": ":device :port est déjà branché sur la prise :jack : débranchez-le d'abord.",
     ":device :port is patched to :target: a port has one connector, unpatch it first.": ":device :port est brassé vers :target : un port n'a qu'un connecteur, débrassez-le d'abord.",
     ":device :port is plugged into this jack: unplug it first.": ":device :port est branché sur cette prise : débranchez-le d'abord.",
+    ":device: :first and :second are cabled to each other, on the same member": ":device : :first et :second sont câblés l'un à l'autre, sur le même membre",
     ":documented of :usable (:share)": ":documented sur :usable (:share)",
     ":documented out of :usable (:share)": ":documented / :usable (:share)",
     ":first and :last": ":first et :last",

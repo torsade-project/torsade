@@ -52,8 +52,14 @@ final class CablingMap
     /** One of the two ports has a link to another port. */
     public const string CONTRADICTED = 'contradicted';
 
-    /** Neither port has a link. */
+    /** Neither port has a link, and they are those of two devices: one is expected. */
     public const string UNLINKED = 'unlinked';
+
+    /** Two members of one device, without a link: the cabling joins them, and nothing differs. */
+    public const string MEMBERS = 'members';
+
+    /** One member of one device, without a link: the cabling is a loop. */
+    public const string MEMBER_LOOP = 'member_loop';
 
     /** The action of a cabling without a link: the link, created from it. */
     public const string CREATE_LINK = 'create_link';
@@ -384,17 +390,17 @@ final class CablingMap
     }
 
     /**
-     * What the cabling tells about a port of a device: it is cabled to
-     * another port without a link, or it is linked and its cabling stops at
-     * a jack where nothing is plugged, or at a port of a panel without a
-     * cord.
+     * What the cabling tells about a port of a device: it is cabled to the
+     * port of another device without a link, or to a port of its own member,
+     * or it is linked and its cabling stops at a jack where nothing is
+     * plugged, or at a port of a panel without a cord.
      *
      * @return list<Deviation>
      */
     public function ofPort(Port $port): array
     {
         return [
-            ...$this->unlinkedOf('port', $port->id),
+            ...$this->withoutLinkOf('port', $port->id),
             ...array_map($this->unpluggedDeviation(...), $this->unpluggedOf('port', $port->id)),
             ...array_map($this->unpatchedDeviation(...), $this->unpatchedOf('port', $port->id)),
         ];
@@ -402,15 +408,15 @@ final class CablingMap
 
     /**
      * What the cabling tells about a jack: the two ports it joins have no
-     * link, or the port it is patched to is linked while nothing is plugged
-     * into it.
+     * link, or are on one same member of a device, or the port it is patched
+     * to is linked while nothing is plugged into it.
      *
      * @return list<Deviation>
      */
     public function ofJack(Jack $jack): array
     {
         return [
-            ...$this->unlinkedOf('jack', $jack->id),
+            ...$this->withoutLinkOf('jack', $jack->id),
             ...array_map($this->unpluggedDeviation(...), $this->unpluggedOf('jack', $jack->id)),
         ];
     }
@@ -453,10 +459,11 @@ final class CablingMap
     }
 
     /**
-     * What the cabling of one pair tells by itself: it has no link, its
-     * link is retired, or it contradicts the link of one of its ports. A
-     * pair whose link it confirms tells nothing here: what its trunks tell
-     * is told with the link.
+     * What the cabling of one pair tells by itself: it has no link, it is a
+     * loop on one member of a device, its link is retired, or it contradicts
+     * the link of one of its ports. A pair whose link it confirms tells
+     * nothing here: what its trunks tell is told with the link. Nor does one
+     * that joins two members of a device.
      *
      * @param  Pair  $pair
      * @return list<Deviation>
@@ -465,6 +472,7 @@ final class CablingMap
     {
         return match ($pair['state']) {
             self::UNLINKED => [$this->unlinked($pair)],
+            self::MEMBER_LOOP => [$this->memberLoop($pair)],
             self::RETIRED => [$this->retired($pair)],
             self::CONTRADICTED => array_values(array_map(
                 fn (array $ends): array => $this->contradicted($ends[0], $ends[1]),
@@ -543,17 +551,23 @@ final class CablingMap
     }
 
     /**
-     * The cablings without a link looked up by a port or by a jack.
+     * What the cablings without a link looked up by a port or by a jack tell:
+     * the link expected between two devices, or the loop on one member.
      *
      * @param  'port'|'jack'  $by
      * @return list<Deviation>
      */
-    private function unlinkedOf(string $by, int $id): array
+    private function withoutLinkOf(string $by, int $id): array
     {
-        return array_map(
-            $this->unlinked(...),
-            array_values(array_filter($this->pairsOf($by, $id), fn (array $pair): bool => $pair['state'] === self::UNLINKED)),
-        );
+        $deviations = [];
+
+        foreach ($this->pairsOf($by, $id) as $pair) {
+            if (in_array($pair['state'], [self::UNLINKED, self::MEMBER_LOOP], true)) {
+                $deviations = [...$deviations, ...$this->ofPair($pair)];
+            }
+        }
+
+        return $deviations;
     }
 
     /**
@@ -562,28 +576,41 @@ final class CablingMap
      */
     private function unlinked(array $pair): array
     {
-        $deviation = [
+        return [
             'kind' => DeviationKind::CablingWithoutLink->value,
             'reason' => __(':first and :second are cabled by :path, without a link', [
                 'first' => self::named($pair['a']),
                 'second' => self::named($pair['b']),
                 'path' => $pair['path']->through(),
             ]),
-        ];
-
-        // A link joins two devices: between two ports of one, the members of
-        // a stack for instance, there is none to create.
-        if ($pair['a']->device_id !== $pair['b']->device_id) {
-            $deviation['action'] = [
+            'action' => [
                 'type' => self::CREATE_LINK,
                 'device' => $pair['a']->device_id,
                 'port' => $pair['a']->id,
                 'opposite_device' => $pair['b']->device_id,
                 'opposite_port' => $pair['b']->id,
-            ];
-        }
+            ],
+        ];
+    }
 
-        return $deviation;
+    /**
+     * Two ports of one member of a device cabled to each other: "sw-coeur-01:
+     * 1/0/1 and 1/0/2 are cabled to each other, on the same member". A link
+     * joins two devices: there is none to create.
+     *
+     * @param  Pair  $pair
+     * @return Deviation
+     */
+    private function memberLoop(array $pair): array
+    {
+        return [
+            'kind' => DeviationKind::MemberLoop->value,
+            'reason' => __(':device: :first and :second are cabled to each other, on the same member', [
+                'device' => $pair['a']->device->name,
+                'first' => $pair['a']->name,
+                'second' => $pair['b']->name,
+            ]),
+        ];
     }
 
     /**

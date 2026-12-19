@@ -58,6 +58,7 @@ Une connexion dont le chemin câblé est connu se dessine élément par élémen
 
 - d'une liaison dont le câblage est le chemin physique : au Siège, la liaison de `sw-etage-1` `1/0/21` à `ap-etage-1` passe par le port 13 du panneau PB-B, puis par la prise B.13 ;
 - d'un câblage sans liaison, dessiné avec son écart, comme `ap-atelier-1` derrière la prise H.03 à l'Atelier ;
+- d'un câblage entre deux ports d'un même équipement : ses traits partent de la boîte de l'équipement et y reviennent. Entre deux membres d'une stack, il n'a pas d'écart ; sur un même membre, c'est une boucle, dessinée avec le sien ;
 - d'un équipement branché par son adresse, sans port à lui : le second trait arrive au bord de sa boîte, comme pour l'imprimante `imp-compta`, derrière la prise B.16.
 
 Les panneaux traversés sont dessinés dans le cadre de leur local, avec leurs seuls ports utilisés, numérotés : une boîte plus basse qu'un équipement, son nom en police technique et la mention **Panneau**. Chaque port de panneau est un seul carré, où arrivent le trait du côté de la baie et celui du côté du bureau. Un panneau prévu a un contour en pointillés ; un panneau retiré n'apparaît pas, et coupe le chemin. Chaque panneau mène à sa page.
@@ -171,7 +172,7 @@ Rôle : `reader`, `editor` ou `admin`.
 
 Un schéma dessine les écarts de ce qu'il montre :
 
-- sur le schéma physique : ceux des liaisons, au milieu de leur trait ; ceux du câblage (câblage sans liaison, liaison contredite, liaison retirée encore câblée), au milieu du trait qui va du port de l'équipement au panneau ; ceux des équipements du site (une adresse dans le réseau d'un autre site, un switch qui fusionne des VLAN de même numéro), dans le coin de leur boîte. Les écarts d'une adresse branchée sur une prise ne sont pas dessinés : ils restent sur les pages de l'adresse, de la prise et de l'équipement ;
+- sur le schéma physique : ceux des liaisons, au milieu de leur trait ; ceux du câblage (câblage sans liaison, boucle sur un même membre, liaison contredite, liaison retirée encore câblée), au milieu du trait qui va du port de l'équipement au panneau ; ceux des équipements du site (une adresse dans le réseau d'un autre site, un switch qui fusionne des VLAN de même numéro), dans le coin de leur boîte. Les écarts d'une adresse branchée sur une prise ne sont pas dessinés : ils restent sur les pages de l'adresse, de la prise et de l'équipement ;
 - sur le schéma logique : ceux des sous-réseaux et de leur VLAN, et ceux des équipements du site.
 
 Chaque écart est signalé par une icône en triangle, qui donne ses raisons dans une bulle :
@@ -182,7 +183,7 @@ Chaque écart est signalé par une icône en triangle, qui donne ses raisons dan
 
 À la souris, le survol de l'icône montre aussi les raisons, comme le survol d'un équipement ou d'une liaison.
 
-Sous le schéma, la liste **Écarts du schéma** reprend chaque écart dessiné, avec sa raison et un lien vers l'objet concerné : la page de l'équipement ou du sous-réseau ; pour une liaison, la page **Liaisons** filtrée sur le site et sur les écarts ; pour un câblage sans liaison, la page de l'équipement brassé vers le panneau. Un câblage sans liaison y propose aussi **Créer la liaison**. Un écart ne refuse rien : il montre le réseau tel qu'il est déclaré. Le détail des écarts est dans la page [écarts](ecarts.md).
+Sous le schéma, la liste **Écarts du schéma** reprend chaque écart dessiné, avec sa raison et un lien vers l'objet concerné : la page de l'équipement ou du sous-réseau ; pour une liaison, la page **Liaisons** filtrée sur le site et sur les écarts ; pour un câblage sans liaison ou une boucle sur un même membre, la page de l'équipement brassé vers le panneau. Un câblage sans liaison y propose aussi **Créer la liaison**. Un écart ne refuse rien : il montre le réseau tel qu'il est déclaré. Le détail des écarts est dans la page [écarts](ecarts.md).
 
 ## Placer les éléments à la main
 

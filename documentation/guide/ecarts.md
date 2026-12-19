@@ -46,7 +46,8 @@ Pourquoi : Torsade documente le réseau tel qu'il est, y compris ses imperfectio
 | [Cordon entre deux locaux](#cordon-entre-deux-locaux)                                        | page du panneau, page de l'équipement (ports)                                                                                          |
 | [Rocade et connecteur du panneau](#rocade-et-connecteur-du-panneau)                          | page de la rocade, page du panneau, schéma physique                                                                                    |
 | [Cordon entre deux panneaux](#cordon-entre-deux-panneaux)                                    | pages des deux panneaux, schéma physique                                                                                               |
-| [Câblage sans liaison](#câblage-sans-liaison)                                                | pages des deux équipements (ports et section **Écarts**), page **Prises**, schéma physique                                             |
+| [Câblage sans liaison](#câblage-sans-liaison)                                                | pages des deux équipements (ports et section **Écarts**), page **Prises**, page du panneau, schéma physique                            |
+| [Boucle sur un même membre](#boucle-sur-un-même-membre)                                      | page de l'équipement (ports et section **Écarts**), page **Prises**, page du panneau, schéma physique                                  |
 | [Liaison contredite par le câblage](#liaison-contredite-par-le-câblage)                      | page **Liaisons**, pages des deux équipements, schéma physique                                                                         |
 | [Câblage d'une liaison retirée](#câblage-dune-liaison-retirée)                               | page **Liaisons**, pages des deux équipements, schéma physique                                                                         |
 | [Port relié sans branchement](#port-relié-sans-branchement)                                  | page **Prises**, page de l'équipement (ports et liaisons), page **Liaisons**, schéma physique                                          |
@@ -419,13 +420,30 @@ Où il apparaît : pages des deux panneaux, sur le port de chaque bout du cordon
 
 ### Câblage sans liaison
 
-Ce qu'il signifie : deux ports sont câblés l'un à l'autre, et aucun des deux n'a de liaison. Le câblage dit qu'ils se parlent : une liaison est attendue.
+Ce qu'il signifie : deux ports de deux équipements différents sont câblés l'un à l'autre, et aucun des deux n'a de liaison. Le câblage dit qu'ils se parlent : une liaison est attendue.
 
 Exemple de raison : « sw-atelier-01 1/0/9 et ap-atelier-1 eth0 sont câblés par PB-A 9 › H.03, sans liaison » (la borne de la mezzanine de l'Atelier, dans la démonstration).
 
-Où il apparaît : pages des deux équipements (section **Ports**, et section **Écarts**), page **Prises**, schéma physique, où le câblage est dessiné en deux traits à travers le panneau.
+Où il apparaît : pages des deux équipements (section **Ports**, et section **Écarts**), page **Prises** et page du panneau quand le câblage passe par une prise, schéma physique, où le câblage est dessiné trait par trait à travers les panneaux.
 
 L'écart propose **Créer la liaison** : la page de l'équipement brassé vers le panneau s'ouvre avec la fenêtre **Relier un port**, les deux ports déjà choisis.
+
+Quand il ne s'applique pas : les deux ports sont ceux d'un même équipement, qu'aucune liaison ne peut relier.
+
+- Sur deux membres différents, ceux d'une stack ou d'une grappe de pare-feux, c'est un lien entre membres. Ce n'est pas un écart : le chemin s'affiche comme les autres, sur les deux ports et sur le schéma physique.
+- Sur le même membre, c'est une boucle : voir [Boucle sur un même membre](#boucle-sur-un-même-membre).
+
+### Boucle sur un même membre
+
+Ce qu'il signifie : deux ports d'un même membre d'un équipement sont câblés l'un à l'autre, et aucun des deux n'a de liaison. Le plus souvent, un des cordons déclarés est faux ; sinon, l'équipement est bouclé sur lui-même.
+
+Exemple de raison : « sw-coeur-01 : 1/0/1 et 1/0/2 sont câblés l'un à l'autre, sur le même membre ».
+
+Où il apparaît : page de l'équipement (section **Ports**, sur chacun des deux ports, et section **Écarts**), page **Prises** et page du panneau quand le câblage passe par une prise, schéma physique, sur le premier cordon du câblage.
+
+L'écart ne propose aucune action : une liaison relie deux équipements différents.
+
+Quand il ne s'applique pas : un des deux ports a une liaison vers un autre équipement. L'écart est alors celui de cette liaison : voir [Liaison contredite par le câblage](#liaison-contredite-par-le-câblage).
 
 ### Liaison contredite par le câblage
 
@@ -522,6 +540,7 @@ Rôle : `editor` ou `admin`.
 - Rocade et connecteur du panneau : corrigez le **Type de câble** de la rocade, ou le **Connecteur** du panneau.
 - Cordon entre deux panneaux : déclarez une rocade entre les deux locaux à la place du cordon, ou rebrassez vers le bon panneau.
 - Câblage sans liaison : **Créer la liaison**, depuis l'écart, si les deux ports se parlent ; sinon **Débrancher** l'équipement de la prise ou **Débrasser** le port.
+- Boucle sur un même membre : **Débrasser** ou **Débrancher** le port dont le cordon est faux, puis déclarez le bon cordon.
 - Liaison contredite par le câblage : corrigez la liaison (supprimez-la et reliez le bon port), ou rebrassez la prise vers le port de la liaison, ou branchez l'équipement sur la bonne prise.
 - Câblage d'une liaison retirée : **Débrancher** l'équipement de la prise, ou **Débrasser** le port, si le câblage n'existe plus ; sinon remettez la liaison au statut **Active**.
 - Port relié sans branchement : **Brancher**, depuis l'écart, si l'équipement d'en face est bien branché sur cette prise ; sinon **Débrasser** le port, ou corrigez la liaison.

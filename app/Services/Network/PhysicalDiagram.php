@@ -43,10 +43,11 @@ use Illuminate\Database\Eloquent\Collection;
  * between panels; then from the port of the last panel to the device at the
  * other end, the jack naming the segment when there is one. The panels it
  * goes through are drawn in the frame of their room, with the ports used
- * only. A link the cabling contradicts keeps its direct line, its cabling
- * drawn beside it. The links between two given aggregates are one direct
- * line, which leaves from a port named by the aggregate on each side; the
- * cabled path of each of them is told with it.
+ * only. A cabling between two ports of one device leaves from its box and
+ * comes back to it. A link the cabling contradicts keeps its direct line,
+ * its cabling drawn beside it. The links between two given aggregates are
+ * one direct line, which leaves from a port named by the aggregate on each
+ * side; the cabled path of each of them is told with it.
  *
  * Each deviation is on what it is about: those of a link on its line, or on
  * the first segment of its cabling; those of a trunk and of a cord between

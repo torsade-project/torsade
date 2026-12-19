@@ -67,7 +67,7 @@ class DeviationTest extends NetworkTestCase
         return (array) $this->actingAs($this->reader())->get(route($route, $parameter))->assertOk()->inertiaProps($prop);
     }
 
-    public function test_there_are_thirty_one_deviations(): void
+    public function test_there_are_thirty_two_deviations(): void
     {
         $this->assertSame(
             [
@@ -83,7 +83,7 @@ class DeviationTest extends NetworkTestCase
                 // The cabling, and the cabled paths.
                 'cord_across_rooms', 'trunk_connector', 'panel_cord_across_rooms', 'panel_cord_connectors',
                 'cabling_without_link', 'link_contradicted_by_cabling', 'cabling_of_retired_link', 'linked_without_plug', 'linked_without_patch',
-                'cabling_loop', 'link_medium_of_trunk',
+                'cabling_loop', 'member_loop', 'link_medium_of_trunk',
                 'address_on_unpatched_jack', 'address_vlan_not_carried',
             ],
             array_column(DeviationKind::cases(), 'value'),

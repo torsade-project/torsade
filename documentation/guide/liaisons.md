@@ -53,7 +53,7 @@ Rôle : `editor` ou `admin`.
 
 La liaison apparaît dans la section **Liaisons** des deux équipements, et dans la colonne **Liaison et cordon** de leurs ports.
 
-Quand deux ports sont déjà câblés l'un à l'autre sans liaison, l'écart qui le signale propose **Créer la liaison** : la page de l'équipement brassé vers le panneau s'ouvre avec la fenêtre **Relier un port**, le port et le port d'en face déjà choisis. Il reste à préciser le **Support**, le **Statut** et la **Description**, puis à cliquer sur **Relier**.
+Quand deux ports de deux équipements sont déjà câblés l'un à l'autre sans liaison, l'écart qui le signale propose **Créer la liaison** : la page de l'équipement brassé vers le panneau s'ouvre avec la fenêtre **Relier un port**, le port et le port d'en face déjà choisis. Il reste à préciser le **Support**, le **Statut** et la **Description**, puis à cliquer sur **Relier**.
 
 ## Relier des ports en série
 

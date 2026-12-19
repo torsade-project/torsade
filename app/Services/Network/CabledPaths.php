@@ -25,7 +25,10 @@ use Illuminate\Database\Eloquent\Collection;
  * is not retired joins the two ports, and the cabling is its path; a
  * retired link joins them, and the cords are still there; one of the two
  * has a link to another port, which the cabling contradicts; neither has a
- * link, and one is expected.
+ * link. One is then expected between two devices. There is none to expect
+ * between two ports of one device: on two of its members, a stack or a
+ * cluster of firewalls, the cabling is what joins the members; on one same
+ * member, it is a loop.
  *
  * A port linked to another one, whose path stops at a jack where nothing is
  * plugged, is linked without being plugged: the port in front could be
@@ -267,7 +270,9 @@ final class CabledPaths
         [$state, $links] = match (true) {
             $one !== null && $other !== null && $one->is($other) => [$one->status === Status::Retired ? CablingMap::RETIRED : CablingMap::CONFIRMED, [$one]],
             $one !== null || $other !== null => [CablingMap::CONTRADICTED, array_values(array_filter([$one, $other]))],
-            default => [CablingMap::UNLINKED, []],
+            $first->device_id !== $second->device_id => [CablingMap::UNLINKED, []],
+            $first->device_member_id !== $second->device_member_id => [CablingMap::MEMBERS, []],
+            default => [CablingMap::MEMBER_LOOP, []],
         };
 
         return ['a' => $first, 'b' => $second, 'path' => $path, 'state' => $state, 'links' => $links];

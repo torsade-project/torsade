@@ -474,19 +474,22 @@ Quand une liaison relie ces deux ports, le câblage est son chemin physique. La 
 
 Un équipement branché par son adresse, sans cordon de prise, est câblé lui aussi au port brassé vers sa prise, sans port à lui : c'est le cas de l'imprimante `imp-compta`, dont l'adresse `10.10.10.21` est branchée sur B.16. Derrière une prise où un équipement est branché, seul cet équipement est câblé : un poste branché derrière un téléphone ne l'est pas.
 
+Un chemin peut aussi joindre deux membres d'un même équipement, ceux d'une stack ou d'une grappe de pare-feux rangés dans deux locaux par exemple. C'est un lien entre membres : le chemin s'affiche comme les autres, et aucune liaison n'est attendue.
+
 Ce qui est retiré, l'équipement, le panneau, la rocade ou la prise, coupe le chemin.
 
 ## Repérer les écarts de câblage
 
 Rôle : `reader`, `editor` ou `admin`.
 
-Un écart ne refuse rien : il montre un câblage qui ne colle pas avec ce qui est déclaré autour. Torsade en signale treize sortes :
+Un écart ne refuse rien : il montre un câblage qui ne colle pas avec ce qui est déclaré autour. Torsade en signale quatorze sortes :
 
 - un cordon entre un panneau et un équipement rangés dans deux locaux différents ;
 - une rocade dont le type de câble ne correspond pas au connecteur d'un de ses panneaux, comme une fibre sur un panneau RJ45 ;
 - un cordon entre deux panneaux rangés dans deux locaux différents ;
 - un cordon entre un panneau RJ45 et un panneau fibre ;
-- deux ports câblés l'un à l'autre sans liaison, comme `sw-atelier-01` `1/0/9` et la borne `ap-atelier-1`, par PB-A 9 › H.03, à l'Atelier ; l'écart propose **Créer la liaison** ;
+- deux ports de deux équipements câblés l'un à l'autre sans liaison, comme `sw-atelier-01` `1/0/9` et la borne `ap-atelier-1`, par PB-A 9 › H.03, à l'Atelier ; l'écart propose **Créer la liaison** ;
+- deux ports d'un même membre d'un équipement câblés l'un à l'autre : une boucle ;
 - une liaison que le câblage contredit : le câblage d'un de ses ports mène ailleurs, comme pour `ap-etage-2`, branchée sur C.10, brassée vers `sw-etage-2` `1/0/16`, mais reliée à `1/0/21` ;
 - un câblage encore en place pour une liaison retirée, comme `ap-atelier-2` sur H.04 ;
 - un port relié à un autre équipement et brassé vers une prise où rien n'est branché, comme `sw-etage-1` `1/0/22`, relié à `ap-salle-reunion` et brassé vers B.14 ; l'écart propose **Brancher** le port en face sur la prise, quand c'est possible ;
