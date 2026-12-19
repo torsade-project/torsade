@@ -8,8 +8,8 @@ import type { PanelPort } from '@/types';
 
 // A patch panel drawn as it is seen in the rack: one cell per port, twenty
 // four per line, numbered. A cell tells by its shape whether its port is
-// free, has a jack without a cord, is patched, or has a cord without a
-// jack; a port with a deviation has the warning sign under its cell. It is
+// free, has a cable at its back, a jack or a trunk, without a cord, has
+// both, or has a cord alone; a port with a deviation has the warning sign under its cell. It is
 // a picture: the table of ports carries the same information for assistive
 // technologies, which get a summary in words instead.
 const props = defineProps<{
@@ -26,17 +26,19 @@ const STATES: CellState[] = ['patched', 'jack', 'cord', 'free'];
 
 const labels = computed<Record<CellState, string>>(() => ({
     free: trans('Free'),
-    jack: trans('Jack without a cord'),
+    jack: trans('Jack or trunk, without a cord'),
     patched: trans('Patched'),
-    cord: trans('Cord without a jack'),
+    cord: trans('Cord, without a jack or a trunk'),
 }));
 
 const stateOf = (port: PanelPort): CellState => {
+    const cabled = port.jack !== null || port.trunk_link !== undefined;
+
     if (port.cord !== null) {
-        return port.jack !== null ? 'patched' : 'cord';
+        return cabled ? 'patched' : 'cord';
     }
 
-    return port.jack !== null ? 'jack' : 'free';
+    return cabled ? 'jack' : 'free';
 };
 
 type Cell = {
@@ -56,6 +58,9 @@ const cells = computed<Cell[]>(() =>
                 trans('Port :name', { name: port.number }),
                 labels.value[state],
                 port.jack ? `${port.jack.place} › ${port.jack.label}` : null,
+                port.trunk_link
+                    ? `${port.trunk_link.trunk.name} › ${port.trunk_link.opposite.name}`
+                    : null,
                 port.cord
                     ? `${port.cord.device.name} › ${port.cord.port.name}`
                     : null,

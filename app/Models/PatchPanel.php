@@ -99,12 +99,22 @@ class PatchPanel extends Model implements Auditable
     }
 
     /**
+     * Where the panel is, then its name: "Main building › Ground floor ›
+     * Technical room › PB-A". The room must be loaded with its floor and
+     * its building.
+     */
+    public function path(): string
+    {
+        return $this->room->path().' › '.$this->name;
+    }
+
+    /**
      * How the activity log names the panel, kept after it is deleted: where
      * it is, then its name.
      */
     public function auditLabel(): string
     {
-        return $this->room->path().' › '.$this->name.' ('.$this->room->floor->building->site->name.')';
+        return $this->path().' ('.$this->room->floor->building->site->name.')';
     }
 
     /**

@@ -4,6 +4,7 @@
 
 namespace App\Http\Presenters;
 
+use App\Enums\CableFamily;
 use App\Models\AddressBlock;
 use App\Models\Building;
 use App\Models\CatalogVlan;
@@ -23,6 +24,8 @@ use App\Models\PortAggregate;
 use App\Models\Room;
 use App\Models\Site;
 use App\Models\Subnet;
+use App\Models\Trunk;
+use App\Models\TrunkLink;
 use App\Models\Vlan;
 use App\Services\Network\Deviations;
 use App\Services\Network\VlanCarriers;
@@ -361,7 +364,8 @@ final class NetworkPresenter
 
     /**
      * A patch panel in a few words, as the room it is kept in lists it. Its
-     * "occupied_count" must be loaded: its ports that have a jack or a cord.
+     * "occupied_count" must be loaded: its ports that have a jack, a link of
+     * a trunk or a cord.
      *
      * @return array<string, mixed>
      */
@@ -401,7 +405,8 @@ final class NetworkPresenter
      * with where the jack is, and its cord, with the port of the device it
      * goes to and what that port carries. The jack must be loaded with its
      * floor and the building of the floor; the cord with its port, the
-     * device of the port, its aggregate and the VLANs they carry.
+     * device of the port, its aggregate and the VLANs they carry; the link
+     * of a trunk with the relations of PANEL_PORT_TRUNK.
      *
      * @param  list<array{kind: string, reason: string}>  $deviations
      * @return array<string, mixed>
@@ -409,6 +414,7 @@ final class NetworkPresenter
     public static function panelPort(PatchPanelPort $port, array $deviations = []): array
     {
         $jack = $port->jack;
+        $trunkLink = self::trunkLinkOf($port);
         $cord = $port->cord;
 
         return [
@@ -422,6 +428,9 @@ final class NetworkPresenter
                 'status' => $jack->status->value,
                 'status_label' => __($jack->status->label(feminine: true)),
             ],
+            // At the back as well, when a trunk ends there instead of a
+            // jack: told only when it does.
+            ...($trunkLink === null ? [] : ['trunk_link' => $trunkLink]),
             'cord' => $cord === null ? null : [
                 'id' => $cord->id,
                 'color' => $cord->color,
@@ -431,6 +440,123 @@ final class NetworkPresenter
                 'configuration' => self::configurationOf($cord->port),
             ],
             'deviations' => $deviations,
+        ];
+    }
+
+    /**
+     * What the link of a trunk at the back of a port needs loaded, from the
+     * port.
+     */
+    public const array PANEL_PORT_TRUNK = [
+        'trunkLinkEnd.link.trunk',
+        'trunkLinkEnd.link.ends.panelPort.panel.room.floor.building',
+    ];
+
+    /**
+     * The link of a trunk at the back of a port of a panel: the trunk, and
+     * the port at the other end with where it is, "R-01 › PB-B 3". The
+     * relations of PANEL_PORT_TRUNK must be loaded.
+     *
+     * @return array{id: int, trunk: array{id: int, name: string}, opposite: array{id: int, name: string, panel_id: int, place: string}}|null
+     */
+    private static function trunkLinkOf(PatchPanelPort $port): ?array
+    {
+        $end = $port->trunkLinkEnd;
+
+        if ($end === null) {
+            return null;
+        }
+
+        $link = $end->link;
+
+        return [
+            'id' => $link->id,
+            'trunk' => ['id' => $link->trunk->id, 'name' => $link->trunk->name],
+            'opposite' => self::panelPortPlace($link->portAt($end->end === 1 ? 2 : 1)),
+        ];
+    }
+
+    /**
+     * A port of a panel, named away from its panel, with the room it is in.
+     *
+     * @return array{id: int, name: string, panel_id: int, place: string}
+     */
+    private static function panelPortPlace(PatchPanelPort $port): array
+    {
+        return ['id' => $port->id, 'name' => $port->name(), 'panel_id' => $port->patch_panel_id, 'place' => $port->panel->room->path()];
+    }
+
+    /**
+     * A trunk with its site, its type of cable, and its two panels, each
+     * with the room it is kept in. Its site and its panels must be loaded,
+     * each panel with its room, the floor and the building of the room, and
+     * its "links_count".
+     *
+     * @return array<string, mixed>
+     */
+    public static function trunk(Trunk $trunk): array
+    {
+        $panel = fn (PatchPanel $panel): array => [
+            'id' => $panel->id,
+            'name' => $panel->name,
+            'place' => $panel->room->path(),
+            'port_count' => $panel->port_count,
+            'connector_label' => __($panel->connector->label()),
+        ];
+
+        return [
+            'id' => $trunk->id,
+            'name' => $trunk->name,
+            'site' => ['id' => $trunk->site->id, 'name' => $trunk->site->name],
+            'panels' => [$panel($trunk->panelA), $panel($trunk->panelB)],
+            'medium' => $trunk->medium->value,
+            'grade' => $trunk->grade?->value,
+            // With its grade: "Multimode fibre OM4".
+            'medium_label' => $trunk->mediumLabel(),
+            // Fibres are counted one by one, copper by pairs.
+            'fibre' => $trunk->medium->family() === CableFamily::Fibre,
+            'capacity' => $trunk->capacity,
+            'length_m' => $trunk->length_m,
+            'description' => $trunk->description,
+            'status' => $trunk->status->value,
+            // A trunk is feminine in French.
+            'status_label' => __($trunk->status->label(feminine: true)),
+            'links_count' => (int) ($trunk->links_count ?? 0),
+        ];
+    }
+
+    /**
+     * A link of a trunk, its two ports face to face, each with what is
+     * patched at its front. Its ends must be loaded with their ports, the
+     * panel of each, and their cords with the port and the device of each.
+     *
+     * @return array<string, mixed>
+     */
+    public static function trunkLink(TrunkLink $link): array
+    {
+        $end = fn (PatchPanelPort $port): array => [
+            'id' => $port->id,
+            'number' => $port->number,
+            'name' => $port->name(),
+            'front' => self::frontOf($port),
+        ];
+
+        return ['id' => $link->id, 'ends' => [$end($link->portAt(1)), $end($link->portAt(2))]];
+    }
+
+    /**
+     * What a port of a panel is patched to at its front; null without a
+     * cord.
+     *
+     * @return array{device: array{id: int, name: string}, port: array{id: int, name: string}}|null
+     */
+    private static function frontOf(PatchPanelPort $port): ?array
+    {
+        $cord = $port->cord;
+
+        return $cord === null ? null : [
+            'device' => ['id' => $cord->port->device->id, 'name' => $cord->port->device->name],
+            'port' => ['id' => $cord->port->id, 'name' => $cord->port->name],
         ];
     }
 

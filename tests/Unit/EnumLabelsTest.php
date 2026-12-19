@@ -96,7 +96,7 @@ class EnumLabelsTest extends TestCase
         );
     }
 
-    public function test_only_the_events_about_addresses_ranges_links_and_jacks_concern_a_feminine_object(): void
+    public function test_only_the_events_about_addresses_ranges_links_jacks_and_trunks_concern_a_feminine_object(): void
     {
         $feminine = array_values(array_map(
             fn (ActivityEvent $event): string => $event->value,
@@ -113,6 +113,7 @@ class EnumLabelsTest extends TestCase
                 'ip_address.plugged', 'ip_address.unplugged',
                 'link.created', 'link.updated', 'link.deleted',
                 'jack.created', 'jack.updated', 'jack.deleted',
+                'trunk.created', 'trunk.updated', 'trunk.deleted', 'trunk.links_added', 'trunk.links_removed',
             ],
             $feminine,
         );

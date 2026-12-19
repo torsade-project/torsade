@@ -16,6 +16,7 @@ use App\Models\PatchPanel;
 use App\Models\PatchPanelPort;
 use App\Models\Port;
 use App\Models\Room;
+use App\Models\Trunk;
 use App\Services\Network\CabledPaths;
 use App\Services\Network\CablingDeviations;
 use App\Services\Network\Links;
@@ -36,16 +37,16 @@ class PatchPanelController extends Controller
 {
     /**
      * A panel: where it is, its ports drawn as on the panel itself, and for
-     * each port its jack and its cord.
+     * each port its jack or the link of its trunk, and its cord.
      *
      * The number of queries does not depend on the number of ports.
      */
     public function show(PatchPanelShowRequest $request, PatchPanel $patchPanel, CablingDeviations $cabling, CabledPaths $paths): Response
     {
-        $patchPanel->load('room.floor.building.site')->loadCount(['ports as occupied_count' => fn ($query) => $query->where(fn ($query) => $query->has('jack')->orHas('cord'))]);
+        $patchPanel->load('room.floor.building.site')->loadCount(['ports as occupied_count' => fn ($query) => $query->occupied()]);
 
         $ports = $patchPanel->ports()
-            ->with(['jack.floor.building', ...CablingDeviations::PANEL_PORT])
+            ->with(['jack.floor.building', ...NetworkPresenter::PANEL_PORT_TRUNK, ...CablingDeviations::PANEL_PORT])
             ->get();
 
         foreach ($ports as $port) {
@@ -57,6 +58,15 @@ class PatchPanelController extends Controller
 
         return Inertia::render('patch-panels/Show', [
             'panel' => NetworkPresenter::patchPanel($patchPanel),
+            // How the trunks that end on the panel differ from what its
+            // connector takes.
+            'deviations' => Trunk::query()
+                ->where(fn (Builder $query) => $query->where('panel_a_id', $patchPanel->id)->orWhere('panel_b_id', $patchPanel->id))
+                ->with(['panelA', 'panelB'])
+                ->get()
+                ->sortBy(fn (Trunk $trunk): string => $trunk->name, SORT_NATURAL | SORT_FLAG_CASE)
+                ->flatMap(fn (Trunk $trunk): array => $cabling->ofTrunk($trunk, $patchPanel))
+                ->values(),
             // Each port with how its cabling differs from what is
             // declared around it.
             'ports' => $ports->map(fn (PatchPanelPort $port): array => NetworkPresenter::panelPort($port, [
@@ -66,6 +76,10 @@ class PatchPanelController extends Controller
             // What the window of a panel chooses among.
             'connectors' => PanelConnector::options(),
             'statuses' => Status::options(),
+            // What the window "Lay a trunk" chooses among, this panel being
+            // its first one.
+            ...TrunkController::windowOptions(),
+            'trunkPanels' => Inertia::optional(fn (): array => TrunkController::panelGroups($patchPanel->siteId())),
             // The jacks of the site of the panel that are not cabled yet,
             // on any of its floors: what one of its ports can be cabled to,
             // by building and floor.

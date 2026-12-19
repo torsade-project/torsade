@@ -19,6 +19,7 @@ use App\Models\PatchPanel;
 use App\Models\Room;
 use App\Models\Site;
 use App\Models\Subnet;
+use App\Models\Trunk;
 use App\Models\User;
 use App\Models\Vlan;
 use Illuminate\Routing\Route as RoutingRoute;
@@ -37,7 +38,7 @@ class NetworkAuthorizationTest extends NetworkTestCase
     private const PREFIXES = [
         'sites', 'addressing-rule', 'catalog-vlans', 'vlans', 'address-blocks', 'subnets', 'ip-ranges', 'ip-addresses',
         'buildings', 'floors', 'rooms', 'devices', 'device-templates', 'device-members', 'ports', 'port-aggregates', 'links',
-        'patch-panels', 'patch-panel-ports', 'jacks', 'patch-cords', 'jack-cords',
+        'patch-panels', 'patch-panel-ports', 'jacks', 'patch-cords', 'jack-cords', 'trunks',
     ];
 
     /**
@@ -96,9 +97,10 @@ class NetworkAuthorizationTest extends NetworkTestCase
         // devices, five for their ports, three for their aggregates and
         // four for the links between them; then four for the patch panels,
         // five for the jacks, two to cable a jack to a port of a panel,
-        // five for the patch cords, four for the jack cords and two for the
-        // layout of each of the physical and the logical diagrams of a site.
-        $this->assertCount(114, $routes);
+        // five for the patch cords, four for the jack cords, seven for the
+        // trunks and their links, and two for the layout of each of the
+        // physical and the logical diagrams of a site.
+        $this->assertCount(121, $routes);
 
         foreach ($routes as $route) {
             $ability = $this->abilityOf($route);
@@ -130,7 +132,7 @@ class NetworkAuthorizationTest extends NetworkTestCase
         }
 
         // Every creation, update and deletion, and the forms that lead to them.
-        $this->assertSame(97, $checked);
+        $this->assertSame(102, $checked);
 
         // Nothing was touched.
         $this->assertDatabaseCount('addressing_rules', 0);
@@ -143,10 +145,14 @@ class NetworkAuthorizationTest extends NetworkTestCase
         $this->assertDatabaseCount('ip_addresses', 1);
         $this->assertDatabaseCount('buildings', 1);
         $this->assertDatabaseCount('floors', 1);
-        // The room of the walk, and the one of the patch panel.
-        $this->assertDatabaseCount('rooms', 2);
-        $this->assertDatabaseCount('patch_panels', 1);
-        $this->assertDatabaseCount('patch_panel_ports', 24);
+        // The room of the walk, the one of the patch panel, and the one of
+        // the two panels a trunk joins.
+        $this->assertDatabaseCount('rooms', 3);
+        $this->assertDatabaseCount('patch_panels', 3);
+        $this->assertDatabaseCount('patch_panel_ports', 28);
+        $this->assertDatabaseCount('trunks', 1);
+        $this->assertDatabaseCount('trunk_links', 1);
+        $this->assertDatabaseCount('trunk_link_ends', 2);
         $this->assertDatabaseCount('jacks', 2);
         $this->assertDatabaseMissing('jacks', ['patch_panel_port_id' => null]);
         $this->assertDatabaseCount('patch_cords', 1);
@@ -220,10 +226,11 @@ class NetworkAuthorizationTest extends NetworkTestCase
                 $checked++;
             }
 
-            // The nine lists, the pages of a site, of an entry of the
-            // catalogue, of a VLAN, of a block, of a subnet, of a device
-            // and of a patch panel, and the page of the addressing rule.
-            $this->assertSame(17, $checked);
+            // The ten lists, the pages of a site, of an entry of the
+            // catalogue, of a VLAN, of a block, of a subnet, of a device,
+            // of a patch panel and of a trunk, and the page of the
+            // addressing rule.
+            $this->assertSame(19, $checked);
         }
     }
 
@@ -247,6 +254,7 @@ class NetworkAuthorizationTest extends NetworkTestCase
             JackCord::query()->delete();
             Device::query()->delete();
             Jack::query()->delete();
+            Trunk::query()->delete();
             PatchPanel::query()->delete();
             Room::query()->delete();
             Floor::query()->delete();

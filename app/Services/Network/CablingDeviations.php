@@ -10,17 +10,20 @@ use App\Enums\Status;
 use App\Models\IpAddress;
 use App\Models\Jack;
 use App\Models\PatchCord;
+use App\Models\PatchPanel;
 use App\Models\PatchPanelPort;
 use App\Models\Port;
 use App\Models\Room;
+use App\Models\Trunk;
 use App\Models\Vlan;
 
 /**
  * Where the cabling differs from what is declared around it: a cord between
  * a panel and a device kept in two different rooms; an active address
  * plugged into a jack that is not patched; an address, active or planned,
- * whose VLAN the port at the end of its jack does not carry. What a cabled
- * path tells about links is told by App\Services\Network\CablingMap.
+ * whose VLAN the port at the end of its jack does not carry; a trunk whose
+ * cable is not what the connector of its panels takes. What a cabled path
+ * tells about links is told by App\Services\Network\CablingMap.
  *
  * Nothing here is stored and nothing is refused: each deviation only makes
  * an imperfection visible, with its reason in words. The methods work on
@@ -181,6 +184,44 @@ final class CablingDeviations
                     $deviations[] = $deviation;
                 }
             }
+        }
+
+        return $deviations;
+    }
+
+    /**
+     * A trunk whose cable is not what the connector of one of its panels
+     * takes, a fibre on RJ45 ports or copper on fibre ones: one deviation
+     * per panel, or the one of the panel given. A connector nothing is
+     * known of is not compared, nor is a trunk that is retired, only kept
+     * for the record.
+     *
+     * @return list<Deviation>
+     */
+    public function ofTrunk(Trunk $trunk, ?PatchPanel $on = null): array
+    {
+        if ($trunk->status === Status::Retired) {
+            return [];
+        }
+
+        $deviations = [];
+
+        foreach ([$trunk->panelA, $trunk->panelB] as $panel) {
+            $takes = $panel->connector->family();
+
+            if (($on !== null && ! $panel->is($on)) || $takes === null || $takes === $trunk->medium->family()) {
+                continue;
+            }
+
+            $deviations[] = $this->deviation(
+                DeviationKind::TrunkConnector,
+                __(':trunk in :medium, :panel in :connector', [
+                    'trunk' => $trunk->name,
+                    'medium' => $trunk->medium->inSentence(),
+                    'panel' => $panel->name,
+                    'connector' => $panel->connector->inSentence(),
+                ]),
+            );
         }
 
         return $deviations;

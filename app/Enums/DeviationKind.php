@@ -71,6 +71,9 @@ enum DeviationKind: string
     /** A cord between a panel and a device kept in two different rooms. */
     case CordAcrossRooms = 'cord_across_rooms';
 
+    /** A trunk whose cable is not what the connector of one of its panels takes. */
+    case TrunkConnector = 'trunk_connector';
+
     /** Two ports cabled to each other through a jack, neither of them linked. */
     case CablingWithoutLink = 'cabling_without_link';
 

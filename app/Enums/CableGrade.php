@@ -65,6 +65,17 @@ enum CableGrade: string
     }
 
     /**
+     * What is kept of a grade given with a medium: the grade when it is one
+     * of the medium, nothing otherwise.
+     */
+    public static function fitting(?string $grade, ?string $medium): ?string
+    {
+        $found = self::tryFrom($grade ?? '');
+
+        return $found !== null && $found->medium()->value === $medium ? $found->value : null;
+    }
+
+    /**
      * The grades of a medium, from the oldest to the most recent; none for
      * a medium that has no grade.
      *

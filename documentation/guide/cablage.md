@@ -2,7 +2,7 @@
 
 # Câblage : panneaux, prises et brassage
 
-Cette page couvre le câblage d'un site : les panneaux de brassage et leurs ports, les prises murales, le câble capillaire qui relie une prise à un port de panneau, les cordons de brassage qui relient, dans la baie, un port de panneau à un port d'équipement, les cordons de prise qui branchent un équipement sur une prise, côté bureau, le chemin d'une prise jusqu'au VLAN qu'elle reçoit et le chemin câblé entre deux ports. Elle dit aussi où brancher une adresse sur une prise et ce que Torsade signale quand le câblage ne colle pas avec le reste.
+Cette page couvre le câblage d'un site : les panneaux de brassage et leurs ports, les rocades qui joignent deux panneaux, les prises murales, le câble capillaire qui relie une prise à un port de panneau, les cordons de brassage qui relient, dans la baie, un port de panneau à un port d'équipement, les cordons de prise qui branchent un équipement sur une prise, côté bureau, le chemin d'une prise jusqu'au VLAN qu'elle reçoit et le chemin câblé entre deux ports. Elle dit aussi où brancher une adresse sur une prise et ce que Torsade signale quand le câblage ne colle pas avec le reste.
 
 Les exemples viennent des données de démonstration, fictives : le site Siège, son panneau PB-B au 1er étage, le switch `sw-etage-1`, les prises B.01 à B.16, et la borne `ap-etage-1`, branchée sur la prise B.13.
 
@@ -22,9 +22,12 @@ Torsade décrit le chemin d'un équipement du bureau jusqu'au switch de la baie 
 
 Le capillaire se saisit une fois, à la pose. Le brassage, lui, change souvent : c'est pourquoi la page d'un panneau ne manipule que les cordons, et que les prises s'y relient à part. Le cordon de prise suit l'équipement du bureau : il se branche quand une borne ou un téléphone arrive, il se débranche quand ils partent.
 
+D'un local technique à un autre, le chemin passe par une rocade : un câble posé à demeure entre deux panneaux, dont chaque lien joint l'arrière d'un port à l'arrière d'un autre (voir [Les rocades](#les-rocades)).
+
 Règles communes :
 
-- une prise n'a qu'un port de panneau, et un port de panneau qu'une prise ;
+- une prise n'a qu'un port de panneau ;
+- l'arrière d'un port de panneau ne reçoit qu'un câble posé à demeure : le capillaire d'une prise ou un lien de rocade ;
 - un port de panneau n'a qu'un cordon de brassage, et une prise qu'un cordon de prise ;
 - un port d'équipement n'a qu'un connecteur : un cordon de brassage ou un cordon de prise, jamais les deux ;
 - une prise, son panneau et les équipements brassés ou branchés sont du même site : un cordon ne relie pas deux sites.
@@ -47,7 +50,7 @@ Un panneau est toujours rangé dans un local. Il se crée depuis la page du site
 
 Les ports sont créés avec le panneau et numérotés de 1 au nombre de ports. Un deuxième panneau du même nom dans le même local est refusé : « Le local a déjà un panneau nommé PB-A. »
 
-Sur la page du site, chaque panneau apparaît sous son local, avec son connecteur, sa catégorie et son taux d'occupation (« 12 ports occupés sur 24 »). Un port est occupé dès qu'il a une prise ou un cordon. Le nom du panneau mène à sa page.
+Sur la page du site, chaque panneau apparaît sous son local, avec son connecteur, sa catégorie et son taux d'occupation (« 12 ports occupés sur 24 »). Un port est occupé dès qu'il a une prise, un lien de rocade ou un cordon. Le nom du panneau mène à sa page.
 
 ## Modifier ou supprimer un panneau
 
@@ -58,9 +61,9 @@ Un panneau se modifie depuis la page du site (icône **Modifier** sur sa ligne) 
 Changer le nombre de ports :
 
 - augmenter ajoute des ports après le dernier ;
-- réduire retire les derniers ports, sauf si l'un d'eux a une prise ou un cordon. Le refus nomme ces ports, dix au plus : « Les ports 23, 24 ont une prise ou un cordon : ils ne sont pas retirés. Détachez les prises et retirez les cordons d'abord, ou gardez plus de ports. »
+- réduire retire les derniers ports, sauf si l'un d'eux a une prise ou un cordon. Le refus nomme ces ports, dix au plus : « Les ports 23, 24 ont une prise ou un cordon : ils ne sont pas retirés. Détachez les prises et retirez les cordons d'abord, ou gardez plus de ports. » De même pour un port qui porte un lien de rocade : « Le port 24 (R-01) porte un lien de rocade : il n'est pas retiré. »
 
-Supprimer un panneau supprime aussi ses ports. La suppression se fait par **Supprimer**, sur la page du site ou celle du panneau, après confirmation (**Supprimer ce panneau ?**). Elle est refusée tant qu'un de ses ports a une prise ou un cordon, et le message nomme les ports en cause. Détachez d'abord les prises et débrassez les ports.
+Supprimer un panneau supprime aussi ses ports. La suppression se fait par **Supprimer**, sur la page du site ou celle du panneau, après confirmation (**Supprimer ce panneau ?**). Elle est refusée tant qu'un de ses ports a une prise ou un cordon, et le message nomme les ports en cause. Détachez d'abord les prises et débrassez les ports. Elle est refusée aussi tant qu'une rocade aboutit au panneau, même sans lien : « La rocade R-01 aboutit à ce panneau : supprimez-la d'abord, ou donnez-lui un autre panneau. »
 
 ## Lire la page d'un panneau
 
@@ -72,32 +75,96 @@ La page d'un panneau s'ouvre depuis son nom, sur la page du site, ou depuis le c
 
 La partie **Ports du panneau** dessine le panneau comme on le voit dans la baie : une case par port, numérotée, 24 par ligne. La forme de chaque case dit l'état de son port :
 
-| Case                  | Le port a…                                                          |
-| --------------------- | ------------------------------------------------------------------- |
-| **Brassé**            | une prise et un cordon.                                             |
-| **Prise sans cordon** | une prise, mais aucun cordon.                                       |
-| **Cordon sans prise** | un cordon, mais aucune prise : c'est le cas d'un panneau de rocade. |
-| **Libre**             | ni prise ni cordon.                                                 |
+| Case                             | Le port a…                                         |
+| -------------------------------- | -------------------------------------------------- |
+| **Brassé**                       | une prise ou un lien de rocade, et un cordon.      |
+| **Prise ou rocade, sans cordon** | une prise ou un lien de rocade, mais aucun cordon. |
+| **Cordon, sans prise ni rocade** | un cordon, mais rien à l'arrière.                  |
+| **Libre**                        | ni prise, ni rocade, ni cordon.                    |
 
-Un triangle sous une case signale un **Écart** sur ce port. La légende, au-dessus du dessin, montre chaque forme telle qu'elle est dessinée. Au survol, une case rappelle le numéro du port, son état, la prise et le port d'équipement au bout du cordon. Sur un écran étroit, le panneau défile dans son cadre, à la souris comme au clavier.
+Un triangle sous une case signale un **Écart** sur ce port. La légende, au-dessus du dessin, montre chaque forme telle qu'elle est dessinée. Au survol, une case rappelle le numéro du port, son état, la prise ou la rocade et le port d'équipement au bout du cordon. Sur un écran étroit, le panneau défile dans son cadre, à la souris comme au clavier.
 
-Dans la démonstration, le panneau PB-A du Siège a ses six premiers ports en **Prise sans cordon** (prises R.01 à R.06, pas encore brassées), et le panneau PB-FO, en fibre, n'a que des **Cordon sans prise** : ce sont des rocades vers les étages.
+Dans la démonstration, le panneau PB-A du Siège a ses six premiers ports en **Prise ou rocade, sans cordon** : ce sont les prises R.01 à R.06, pas encore brassées.
 
 ### Le tableau des ports
 
 Sous le dessin, le tableau **Ports** donne les mêmes informations, une ligne par port :
 
-| Colonne          | Contenu                                                                                                 |
-| ---------------- | ------------------------------------------------------------------------------------------------------- |
-| **Port**         | Le numéro du port.                                                                                      |
-| **Prise**        | Le libellé de la prise et son étage, ou **Aucune prise**.                                               |
-| **Cordon**       | La couleur du cordon, **Brassé** sans couleur, ou **Non brassé**.                                       |
-| **En face**      | L'équipement et le port au bout du cordon ; le nom de l'équipement mène à sa page.                      |
-| **Mode et VLAN** | Ce que porte le port d'équipement : « Accès 10, voix 30 », ou **Aucun mode**.                           |
-| **Écarts**       | Les écarts de câblage de ce port, avec leur raison.                                                     |
-| **Actions**      | Pour un `editor` ou un `admin` : modifier le cordon, brasser ou débrasser, relier ou détacher la prise. |
+| Colonne             | Contenu                                                                                                                                                                    |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Port**            | Le numéro du port.                                                                                                                                                         |
+| **Prise ou rocade** | Ce qui arrive à l'arrière du port : le libellé de la prise et son étage, la rocade et le port à son autre bout (« R-01 › PB-B 3 », le lieu dans l'infobulle), ou **Rien**. |
+| **Cordon**          | La couleur du cordon, **Brassé** sans couleur, ou **Non brassé**.                                                                                                          |
+| **En face**         | L'équipement et le port au bout du cordon ; le nom de l'équipement mène à sa page.                                                                                         |
+| **Mode et VLAN**    | Ce que porte le port d'équipement : « Accès 10, voix 30 », ou **Aucun mode**.                                                                                              |
+| **Écarts**          | Les écarts de câblage de ce port, avec leur raison.                                                                                                                        |
+| **Actions**         | Pour un `editor` ou un `admin` : modifier le cordon, brasser ou débrasser, relier ou détacher la prise.                                                                    |
 
 Un `reader` voit la page sans les cases à cocher ni les actions.
+
+## Les rocades
+
+Une rocade est un câble posé à demeure entre deux panneaux de brassage différents d'un même site : entre deux bâtiments, deux locaux ou deux baies d'un même local. Elle a :
+
+| Champ                                   | Ce qu'il contient                                                                                                                    |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Nom**                                 | Tel qu'écrit sur le câble, par exemple R-01 ; 64 caractères au plus ; unique sur le site, sans tenir compte des majuscules.          |
+| **Premier panneau**, **Second panneau** | Les deux panneaux qu'elle joint.                                                                                                     |
+| **Type de câble**                       | **Cuivre**, **Fibre multimode** ou **Fibre monomode**.                                                                               |
+| **Catégorie**                           | Facultative ; celle du câble, comme pour une liaison (voir [Support et catégorie](liaisons.md#support-et-catégorie)).                |
+| **Capacité**                            | Facultative ; le nombre de brins, ou de paires pour le cuivre. C'est une information : Torsade ne la compare pas au nombre de liens. |
+| **Longueur (m)**                        | Facultative.                                                                                                                         |
+| **Statut**                              | **Prévue**, **Active** ou **Retirée**.                                                                                               |
+| **Description**                         | Facultative, 1 000 caractères au plus.                                                                                               |
+
+Ses liens joignent chacun un port du premier panneau à un port du second, un pour un, par l'arrière.
+
+Une rocade ne relie pas deux sites. Entre deux sites, la connexion passe par un opérateur : elle se documente comme une liaison (voir [Liaisons](liaisons.md)).
+
+### Poser une rocade
+
+Rôle : `editor` ou `admin`.
+
+Depuis la page **Rocades**, dans le menu, sous **Réseau physique** :
+
+1. Cliquez **Poser une rocade**.
+2. Donnez le **Nom** de la rocade et choisissez son **Site**.
+3. Choisissez le **Premier panneau** et le **Second panneau**. Sont proposés les panneaux du site qui ne sont pas retirés, groupés par bâtiment, étage et local.
+4. Choisissez le **Type de câble**, et au besoin la **Catégorie**, la **Capacité** et la **Longueur (m)**.
+5. Cliquez **Enregistrer**. La page de la rocade s'ouvre : il reste à ajouter ses liens.
+
+Depuis la page d'un panneau, le bouton **Poser une rocade** ouvre la même fenêtre, ce panneau déjà choisi comme premier panneau.
+
+### Ajouter et retirer des liens
+
+Rôle : `editor` ou `admin`.
+
+Sur la page de la rocade, les liens s'ajoutent en série, des ports consécutifs de chaque côté :
+
+1. Cliquez **Ajouter des liens**.
+2. Donnez le premier port de chaque panneau et le **Nombre de liens**, 96 au plus. Les premiers ports libres sont proposés.
+3. L'aperçu **Liens qui seront ajoutés** montre chaque paire : « PB-A 1 ↔ PB-B 1 »… Un port qui a déjà une prise ou une rocade y est signalé.
+4. Cliquez **Enregistrer**.
+
+La série est ajoutée en entier, ou pas du tout : un port déjà occupé à l'arrière la fait refuser, en le nommant (« PB-A 3 (prise A.03) : l'arrière d'un port ne reçoit qu'un câble, choisissez d'autres ports. »).
+
+Pour retirer un lien, cliquez l'icône **Retirer** sur sa ligne ; pour en retirer plusieurs, cochez-les, puis cliquez **Retirer les liens**. Les ports restent, libres à l'arrière. Chaque série ajoutée ou retirée donne une entrée dans le journal.
+
+### Lire une rocade
+
+Rôle : `reader`, `editor` ou `admin`.
+
+La page **Rocades** liste toutes les rocades : nom, site, type de câble et catégorie, les deux panneaux avec leur local, nombre de liens et statut. Elle se filtre par **Site** et par **Statut**.
+
+La page d'une rocade montre ses caractéristiques, puis ses **Liens** face à face, port par port. De chaque côté, la colonne **À l'avant** dit ce qui est brassé sur le port, ou **Non brassé**.
+
+### Modifier ou supprimer une rocade
+
+Rôle : `editor` ou `admin`.
+
+Le bouton **Modifier** de sa page change tous ses champs. Ses deux panneaux ne changent plus dès qu'elle a un lien : retirez d'abord ses liens. Changer le type de câble efface une catégorie qui ne lui correspond plus.
+
+Le bouton **Supprimer** demande confirmation (**Supprimer cette rocade ?**). La rocade part avec ses liens ; les ports des deux panneaux restent.
 
 ## Ajouter une prise
 
@@ -109,7 +176,7 @@ Une prise est rattachée à un étage. Elle se crée depuis la page du site, dan
 2. Remplissez les champs :
     - **Libellé** : tel qu'écrit sur la prise, par exemple B.15 ; 32 caractères au plus ; unique dans l'étage, sans tenir compte des majuscules ;
     - **Emplacement** : facultatif, par exemple « bureau 12, côté fenêtre » ; 100 caractères au plus ;
-    - **Panneau de brassage** et **Port** : le port où arrive son câble capillaire, ou **Non reliée à un panneau**. Seuls les panneaux du site sont proposés, et seuls leurs ports sans prise ; au choix d'un panneau, son premier port libre est proposé d'office ;
+    - **Panneau de brassage** et **Port** : le port où arrive son câble capillaire, ou **Non reliée à un panneau**. Seuls les panneaux du site sont proposés, et seuls leurs ports libres à l'arrière, sans prise ni rocade ; au choix d'un panneau, son premier port libre est proposé d'office ;
     - **Statut** : **Prévue**, **Active** ou **Retirée** ;
     - **Description** : facultative.
 3. Cliquez **Enregistrer**.
@@ -140,7 +207,7 @@ La série est créée en entier, ou pas du tout. Elle est refusée, avec un mess
 - si un libellé dépasse 32 caractères ;
 - si un libellé existe déjà sur l'étage : « L'étage a déjà des prises libellées B.03, B.04. » ;
 - si la série dépasse le dernier port du panneau : « La série finirait sur le port 30 de PB-B, au-delà de son dernier port, le 24. » ;
-- si un port de la plage a déjà une prise : « Les ports 5, 6 de PB-B ont déjà une prise. » Aucun port n'est sauté.
+- si un port de la plage a déjà une prise : « Les ports 5, 6 de PB-B ont déjà une prise. », ou porte un lien de rocade. Aucun port n'est sauté.
 
 À la réouverture de la fenêtre, la série précédente reste remplie : l'étage suivant se libelle souvent comme le dernier. Le panneau, lui, est à choisir de nouveau.
 
@@ -187,7 +254,7 @@ Une prise posée sans panneau, comme R.07 et R.08 au rez-de-chaussée du Siège 
 
 Depuis la page du panneau :
 
-1. Sur la ligne d'un port sans prise, cliquez l'icône **Relier une prise**.
+1. Sur la ligne d'un port qui n'a ni prise ni rocade, cliquez l'icône **Relier une prise**.
 2. Dans la fenêtre, choisissez la **Prise**. Sont proposées les prises de tous les étages du site qui ne sont reliées à aucun port, groupées par bâtiment et étage. Quand il n'en reste aucune, la fenêtre le dit : « Toutes les prises de ce site sont déjà reliées. Les prises s'ajoutent à un étage depuis la page de son site. »
 3. Cliquez **Enregistrer**.
 
@@ -386,9 +453,10 @@ Ce qui est retiré, l'équipement, le panneau ou la prise, coupe le chemin.
 
 Rôle : `reader`, `editor` ou `admin`.
 
-Un écart ne refuse rien : il montre un câblage qui ne colle pas avec ce qui est déclaré autour. Torsade en signale sept sortes :
+Un écart ne refuse rien : il montre un câblage qui ne colle pas avec ce qui est déclaré autour. Torsade en signale huit sortes :
 
 - un cordon entre un panneau et un équipement rangés dans deux locaux différents ;
+- une rocade dont le type de câble ne correspond pas au connecteur d'un de ses panneaux, comme une fibre sur un panneau RJ45 ;
 - deux ports câblés l'un à l'autre sans liaison, comme `sw-atelier-01` `1/0/9` et la borne `ap-atelier-1`, par PB-A 9 › H.03, à l'Atelier ; l'écart propose **Créer la liaison** ;
 - une liaison que le câblage contredit : le câblage d'un de ses ports mène ailleurs, comme pour `ap-etage-2`, branchée sur C.10, brassée vers `sw-etage-2` `1/0/16`, mais reliée à `1/0/21` ;
 - un câblage encore en place pour une liaison retirée, comme `ap-atelier-2` sur H.04 ;

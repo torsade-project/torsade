@@ -42,6 +42,32 @@ enum LinkMedium: string
     }
 
     /**
+     * What the medium is made of. Nothing is known of another one, which is
+     * never compared.
+     */
+    public function family(): ?CableFamily
+    {
+        return match ($this) {
+            self::Copper, self::Dac => CableFamily::Copper,
+            self::FiberMultimode, self::FiberSinglemode, self::Aoc => CableFamily::Fibre,
+            self::Other => null,
+        };
+    }
+
+    /**
+     * The medium as a sentence names it: "copper", "multimode fibre",
+     * "DAC".
+     */
+    public function inSentence(): string
+    {
+        return match ($this) {
+            self::Dac => 'DAC',
+            self::Aoc => 'AOC',
+            default => mb_lcfirst((string) __($this->label())),
+        };
+    }
+
+    /**
      * The medium with its grade, in words: "Multimode fibre OM4", "Copper
      * Cat. 6A", or the medium alone when its grade is not known.
      */

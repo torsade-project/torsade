@@ -25,6 +25,7 @@ use App\Models\Vlan;
 use Database\Factories\JackCordFactory;
 use Database\Factories\LinkFactory;
 use Database\Factories\PatchCordFactory;
+use Database\Factories\TrunkFactory;
 use Illuminate\Routing\Route as RoutingRoute;
 
 /**
@@ -124,6 +125,15 @@ trait BuildsRouteUris
             ]),
         );
 
+        // A trunk between two panels of their own, with a link: the panel
+        // behind "{patchPanel}" can still be deleted.
+        $trunkRoom = Room::factory()->technical()->create(['floor_id' => $floor->id]);
+        $trunk = TrunkFactory::between(
+            PatchPanel::factory()->create(['room_id' => $trunkRoom->id, 'port_count' => 2]),
+            PatchPanel::factory()->create(['room_id' => $trunkRoom->id, 'port_count' => 2]),
+            links: [1 => 1],
+        );
+
         return [
             '{site}' => (string) $site->id,
             '{catalogVlan}' => (string) $entry->id,
@@ -146,6 +156,7 @@ trait BuildsRouteUris
             '{jack}' => (string) $jack->id,
             '{patchCord}' => (string) $cord->id,
             '{jackCord}' => (string) $jackCord->id,
+            '{trunk}' => (string) $trunk->id,
         ];
     }
 }

@@ -14,6 +14,7 @@ import {
     Ruler,
     ScrollText,
     Server,
+    Spline,
     Users,
     Waypoints,
     Workflow,
@@ -47,6 +48,7 @@ import { index as jacks } from '@/routes/jacks';
 import { index as links } from '@/routes/links';
 import { index as sites } from '@/routes/sites';
 import { index as subnets } from '@/routes/subnets';
+import { index as trunks } from '@/routes/trunks';
 import { index as users } from '@/routes/users';
 import { index as vlans } from '@/routes/vlans';
 import type { NavItem } from '@/types';
@@ -128,6 +130,7 @@ const groups = computed<{ key: string; title?: string; items: NavItem[] }[]>(
                         icon: Server,
                     },
                     { title: trans('Links'), href: links(), icon: Cable },
+                    { title: trans('Trunks'), href: trunks(), icon: Spline },
                     {
                         title: trans('Physical diagram'),
                         href: physicalDiagram(),

@@ -46,6 +46,16 @@ enum PanelConnector: string
     }
 
     /**
+     * The connector as a sentence names it: "RJ45", "LC fibre".
+     */
+    public function inSentence(): string
+    {
+        $label = (string) __($this->label());
+
+        return $this === self::Rj45 ? $label : mb_lcfirst($label);
+    }
+
+    /**
      * @return list<array{value: string, label: string}>
      */
     public static function options(): array

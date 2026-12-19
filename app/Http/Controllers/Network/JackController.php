@@ -374,7 +374,7 @@ class JackController extends Controller
 
     /**
      * The patch panels of a site, by name, each with where it is and its
-     * ports that have no jack: what a jack of the site can be cabled to.
+     * ports free at their back: what a jack of the site can be cabled to.
      *
      * @return list<array{id: int, name: string, place: string, port_count: int, free: list<array{id: int, number: int}>}>
      */
@@ -383,7 +383,7 @@ class JackController extends Controller
         return array_values(
             PatchPanel::query()
                 ->whereHas('room.floor.building', fn (Builder $query) => $query->where('site_id', $siteId))
-                ->with(['room.floor.building', 'ports' => fn ($query) => $query->doesntHave('jack')])
+                ->with(['room.floor.building', 'ports' => fn ($query) => $query->freeAtTheBack()])
                 ->get()
                 ->sortBy(fn (PatchPanel $panel): string => $panel->name, SORT_NATURAL | SORT_FLAG_CASE)
                 ->map(fn (PatchPanel $panel): array => [

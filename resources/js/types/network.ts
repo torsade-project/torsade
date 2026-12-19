@@ -461,6 +461,19 @@ export type PanelPort = {
         status: StatusValue;
         status_label: string;
     } | null;
+    // The link of a trunk at its back, told when one is there instead of a
+    // jack: "R-01 › PB-B 3".
+    trunk_link?: {
+        id: number;
+        trunk: { id: number; name: string };
+        // The port at its other end, with the room of its panel.
+        opposite: {
+            id: number;
+            name: string;
+            panel_id: number;
+            place: string;
+        };
+    };
     cord: {
         id: number;
         color: string | null;
@@ -482,7 +495,7 @@ export type PlaceFloor = {
     rooms: PlaceRoom[];
 };
 
-// A patch panel of a site with its ports that have no jack: what a jack of
+// A patch panel of a site with its ports free at their back: what a jack of
 // the site can be cabled to.
 export type PanelChoice = {
     id: number;
@@ -521,6 +534,83 @@ export type FreeJackGroup = {
     floor: number;
     place: string;
     jacks: FreeJack[];
+};
+
+// A trunk: a cable laid once between two patch panels of one site.
+export type Trunk = {
+    id: number;
+    // "R-01".
+    name: string;
+    site: SiteOption;
+    // Its first panel, then its second one.
+    panels: [TrunkPanel, TrunkPanel];
+    medium: string;
+    grade: string | null;
+    // With its grade: "Fibre multimode OM4".
+    medium_label: string;
+    // Whether its capacity counts fibres, or pairs of copper.
+    fibre: boolean;
+    capacity: number | null;
+    length_m: number | null;
+    description: string | null;
+    status: StatusValue;
+    status_label: string;
+    links_count: number;
+};
+
+export type TrunkPanel = {
+    id: number;
+    name: string;
+    // The room it is kept in, with where it is.
+    place: string;
+    port_count: number;
+    connector_label: string;
+};
+
+// What a port of a panel is patched to at its front.
+export type PanelPortFront = {
+    device: { id: number; name: string };
+    port: { id: number; name: string };
+};
+
+// A link of a trunk: a port of its first panel face to face with a port of
+// its second one.
+export type TrunkLinkLine = {
+    id: number;
+    ends: [TrunkLinkEnd, TrunkLinkEnd];
+};
+
+export type TrunkLinkEnd = {
+    id: number;
+    number: number;
+    // "PB-A 3".
+    name: string;
+    front: PanelPortFront | null;
+};
+
+// A port of a panel with what is at its back: the label of a jack, the name
+// of a trunk, or nothing.
+export type PanelPortBack = {
+    number: number;
+    cable: string | null;
+};
+
+// The panels of a site kept in one room, under the path of the room.
+export type PanelGroup = {
+    room: number;
+    place: string;
+    panels: {
+        id: number;
+        name: string;
+        port_count: number;
+        connector_label: string;
+    }[];
+};
+
+// The filters of the list of trunks, as the address of the page keeps them.
+export type TrunkFilters = {
+    site: string;
+    status: string;
 };
 
 // A device of the site of a panel, which a port of the panel is patched to.

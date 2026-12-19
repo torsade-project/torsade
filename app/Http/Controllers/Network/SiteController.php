@@ -142,7 +142,7 @@ class SiteController extends Controller
                 ->with([
                     'floors' => fn ($query) => $query->withCount('jacks'),
                     'floors.rooms' => fn ($query) => $query->withCount('devices'),
-                    'floors.rooms.patchPanels' => fn ($query) => $query->withCount(['ports as occupied_count' => fn ($query) => $query->where(fn ($query) => $query->has('jack')->orHas('cord'))]),
+                    'floors.rooms.patchPanels' => fn ($query) => $query->withCount(['ports as occupied_count' => fn ($query) => $query->occupied()]),
                 ])
                 ->get()
                 ->sortBy(fn (Building $building): string => $building->name, SORT_NATURAL | SORT_FLAG_CASE)

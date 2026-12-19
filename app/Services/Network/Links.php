@@ -305,12 +305,11 @@ final class Links
     private function values(array $data): array
     {
         $medium = $this->blankToNull($data['medium'] ?? null);
-        $grade = CableGrade::tryFrom($data['grade'] ?? '');
 
         return [
             'medium' => $medium,
             // Never the grade of another medium.
-            'grade' => $grade !== null && $grade->medium()->value === $medium ? $grade->value : null,
+            'grade' => CableGrade::fitting($data['grade'] ?? null, $medium),
             'status' => $data['status'],
             'description' => $this->blankToNull($data['description'] ?? null),
         ];

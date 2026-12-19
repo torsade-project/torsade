@@ -146,6 +146,14 @@ enum ActivityEvent: string
     case JackCordUpdated = 'jack_cord.updated';
     case JackCordDeleted = 'jack_cord.deleted';
 
+    // A trunk between two patch panels, and its links: those added or
+    // taken away together give one entry on the trunk.
+    case TrunkCreated = 'trunk.created';
+    case TrunkUpdated = 'trunk.updated';
+    case TrunkDeleted = 'trunk.deleted';
+    case TrunkLinksAdded = 'trunk.links_added';
+    case TrunkLinksRemoved = 'trunk.links_removed';
+
     // The layout of a diagram of a site, placed by hand then saved, or
     // given back to the automatic layout: one entry on the site, with the
     // number of devices.
@@ -154,14 +162,15 @@ enum ActivityEvent: string
 
     /**
      * Whether the event is about an object whose name is feminine in
-     * French, an IP address, a range, a link or a jack: its status is then
-     * written "active" and not "actif".
+     * French, an IP address, a range, a link, a jack or a trunk: its
+     * status is then written "active" and not "actif".
      */
     public function concernsFeminineObject(): bool
     {
         return str_starts_with($this->value, 'ip_address.')
             || str_starts_with($this->value, 'link.')
             || str_starts_with($this->value, 'jack.')
+            || str_starts_with($this->value, 'trunk.')
             || str_starts_with($this->value, 'ip_range.')
             || str_starts_with($this->value, 'dhcp_range.');
     }
@@ -285,6 +294,11 @@ enum ActivityEvent: string
             self::JackCordCreated => 'Port plugged into a jack',
             self::JackCordUpdated => 'Jack cord updated',
             self::JackCordDeleted => 'Port unplugged from a jack',
+            self::TrunkCreated => 'Trunk created',
+            self::TrunkUpdated => 'Trunk updated',
+            self::TrunkDeleted => 'Trunk deleted',
+            self::TrunkLinksAdded => 'Links of a trunk added',
+            self::TrunkLinksRemoved => 'Links of a trunk removed',
             self::SiteDiagramSaved => 'Diagram layout saved',
             self::SiteDiagramReset => 'Diagram laid out automatically',
         };

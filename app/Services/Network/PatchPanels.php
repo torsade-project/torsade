@@ -8,6 +8,7 @@ use App\Enums\ActivityEvent;
 use App\Models\PatchPanel;
 use App\Models\PatchPanelPort;
 use App\Models\Room;
+use App\Models\Trunk;
 use App\Services\Network\Concerns\PhrasesMessages;
 use App\Services\Network\Concerns\TranslatesUniqueViolations;
 use App\Support\Actor;
@@ -26,7 +27,8 @@ use Illuminate\Validation\ValidationException;
  *
  * A port that has a jack or a cord is not taken away, and the panel that
  * holds it is not deleted: the jack is detached, and the cord removed,
- * first.
+ * first. Nor is a port that has a link of a trunk, nor a panel a trunk ends
+ * on, even one without a link: the refusal names the trunk.
  *
  * @phpstan-type PanelData array{name: string, port_count: int, connector: string, category?: string|null, status: string, description?: string|null}
  */
@@ -42,6 +44,7 @@ final class PatchPanels
 
     public function __construct(
         private readonly ChangeLog $log,
+        private readonly PanelPortCables $cables,
     ) {}
 
     /**
@@ -70,7 +73,8 @@ final class PatchPanels
 
     /**
      * Change a panel. More ports adds them after the last one; fewer takes
-     * the last ones away, unless one of them has a jack or a cord.
+     * the last ones away, unless one of them has a jack, a cord or a link of
+     * a trunk.
      *
      * @param  PanelData  $data
      *
@@ -85,7 +89,7 @@ final class PatchPanels
             $count = $data['port_count'];
 
             if ($count < $panel->port_count) {
-                $busy = $this->busy($panel, $count);
+                [$busy, $trunked] = $this->busy($panel, $count);
 
                 if ($busy !== []) {
                     throw ValidationException::withMessages([
@@ -93,6 +97,16 @@ final class PatchPanels
                             'The port :ports has a jack or a cord: it is not taken away. Detach the jack and remove the cord first, or keep more ports.|The ports :ports have a jack or a cord: they are not taken away. Detach the jacks and remove the cords first, or keep more ports.',
                             count($busy),
                             ['ports' => $this->numbers($busy)],
+                        ),
+                    ]);
+                }
+
+                if ($trunked !== []) {
+                    throw ValidationException::withMessages([
+                        'port_count' => trans_choice(
+                            'The port :ports has a link of a trunk: it is not taken away. Take the link away from its trunk first, or keep more ports.|The ports :ports have links of trunks: they are not taken away. Take the links away from their trunks first, or keep more ports.',
+                            count($trunked),
+                            ['ports' => $this->enumerate($trunked, self::NAMED)],
                         ),
                     ]);
                 }
@@ -111,8 +125,8 @@ final class PatchPanels
     }
 
     /**
-     * Delete a panel with its ports, once none of them has a jack or a
-     * cord.
+     * Delete a panel with its ports, once none of them has a jack or a cord
+     * and no trunk ends on it.
      *
      * @throws ValidationException
      */
@@ -121,7 +135,7 @@ final class PatchPanels
         DB::transaction(function () use ($panel, $actor): void {
             $panel = PatchPanel::query()->with('room.floor.building.site')->whereKey($panel->getKey())->lockForUpdate()->firstOrFail();
 
-            $busy = $this->busy($panel, 0);
+            [$busy] = $this->busy($panel, 0);
 
             if ($busy !== []) {
                 throw ValidationException::withMessages([
@@ -129,6 +143,26 @@ final class PatchPanels
                         'The port :ports of this panel has a jack or a cord: detach the jack and remove the cord first.|The ports :ports of this panel have a jack or a cord: detach the jacks and remove the cords first.',
                         count($busy),
                         ['ports' => $this->numbers($busy)],
+                    ),
+                ]);
+            }
+
+            // A trunk ends on a panel as soon as it is laid, with or without
+            // a link.
+            /** @var list<string> $trunks */
+            $trunks = Trunk::query()
+                ->where(fn ($query) => $query->where('panel_a_id', $panel->id)->orWhere('panel_b_id', $panel->id))
+                ->orderBy('name')
+                ->lockForUpdate()
+                ->pluck('name')
+                ->all();
+
+            if ($trunks !== []) {
+                throw ValidationException::withMessages([
+                    'panel' => trans_choice(
+                        'The trunk :trunks ends on this panel: delete it first, or give it another panel.|The trunks :trunks end on this panel: delete them first, or give them another panel.',
+                        count($trunks),
+                        ['trunks' => $this->enumerate($trunks, self::NAMED)],
                     ),
                 ]);
             }
@@ -142,23 +176,33 @@ final class PatchPanels
     }
 
     /**
-     * The numbers of the ports numbered after a given number that have a
-     * jack or a cord, kept from other changes until the end of the
-     * transaction.
+     * What the ports numbered after a given number have: the numbers of
+     * those that have a jack or a cord, then each of the others that has a
+     * link of a trunk, with the name of the trunk, "20 (R-01)". The ports
+     * are kept from other changes until the end of the transaction, and
+     * what they have is read once they are.
      *
-     * @return list<int>
+     * @return array{0: list<int>, 1: list<string>}
      */
     private function busy(PatchPanel $panel, int $after): array
     {
-        /** @var list<int> $busy */
-        $busy = $panel->ports()
-            ->where('number', '>', $after)
-            ->where(fn ($query) => $query->has('jack')->orHas('cord'))
-            ->lockForUpdate()
-            ->pluck('number')
-            ->all();
+        $ports = $panel->ports()->where('number', '>', $after)->lockForUpdate()->get();
 
-        return $busy;
+        $taken = $this->cables->jacks($ports) + $this->cables->cords($ports);
+        $trunks = $this->cables->trunks($ports);
+
+        $busy = [];
+        $trunked = [];
+
+        foreach ($ports as $port) {
+            if (isset($taken[$port->id])) {
+                $busy[] = $port->number;
+            } elseif (isset($trunks[$port->id])) {
+                $trunked[] = $port->number.' ('.$trunks[$port->id].')';
+            }
+        }
+
+        return [$busy, $trunked];
     }
 
     /**
