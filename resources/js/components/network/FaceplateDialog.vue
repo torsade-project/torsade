@@ -179,14 +179,35 @@ const setRowCount = (block: LaidOutBlock, count: number): void =>
         numbering: count === 1 ? 'columns' : block.numbering,
     });
 
+// Whether the rows of a block are about to take the focus.
+let focusing = false;
+
 // The rows of a block take the focus, when what had it is gone: after the
 // window has noticed, and taken it.
 const focusOn = (index: number): void => {
+    focusing = true;
+
     void nextTick(() =>
-        setTimeout(() =>
-            document.getElementById(`${prefix}-rows-${index}`)?.focus(),
-        ),
+        setTimeout(() => {
+            document.getElementById(`${prefix}-rows-${index}`)?.focus();
+            focusing = false;
+        }),
     );
+};
+
+// A menu gives the focus back to its button once it has faded out, a moment
+// after the choice. A quick hand is elsewhere by then: what has the focus
+// keeps it.
+const onMenuClosed = (event: Event): void => {
+    const focused = document.activeElement;
+    const elsewhere =
+        focused !== null &&
+        focused !== document.body &&
+        !(event.target as Element).contains(focused);
+
+    if (focusing || elsewhere) {
+        event.preventDefault();
+    }
 };
 
 // The new block takes the rows its number of ports calls for.
@@ -386,6 +407,7 @@ const onOpenChange = (open: boolean): void => {
                                     <DropdownMenuContent
                                         align="start"
                                         class="max-h-[min(18rem,var(--reka-dropdown-menu-content-available-height))]"
+                                        @close-auto-focus="onMenuClosed"
                                     >
                                         <DropdownMenuItem
                                             v-for="id in block.ports.slice(1)"

@@ -858,6 +858,88 @@ test.describe('arranging a faceplate', () => {
         await expectPlace(cell(page, '1/0/2'), 2, 1);
     });
 
+    test('a menu that fades out gives the focus back to its button, unless it went elsewhere meanwhile', async ({
+        page,
+        logIn,
+    }) => {
+        await logIn('editor');
+        await openDevice(page, 'sw-etage-1');
+        await page.locator('[data-test="arrange-faceplate"]').click();
+
+        const menus = page.locator('[data-slot="dropdown-menu-content"]');
+        const rows = (first: string): Locator =>
+            setting(page, first).locator('[data-test="faceplate-rows"]');
+        const cutButton = (first: string): Locator =>
+            setting(page, first).locator('[data-test="faceplate-cut"]');
+        const join = (first: string): Locator =>
+            setting(page, first).locator('[data-test="faceplate-join"]');
+        const choice = (port: string): Locator =>
+            page.getByRole('menuitem', { name: port, exact: true });
+
+        // The menu of the cages, from the keyboard: its first port has the
+        // focus.
+        const openMenuOfCages = async (): Promise<void> => {
+            await cutButton('1/1/1').focus();
+            await page.keyboard.press('Enter');
+            await expect(choice('1/1/2')).toBeFocused();
+        };
+
+        // Nothing else is done: the button has the focus again, whether a
+        // port was chosen or not.
+        await openMenuOfCages();
+        await page.keyboard.press('Escape');
+        await expect(menus).toHaveCount(0);
+        await expect(cutButton('1/1/1')).toBeFocused();
+        await openMenuOfCages();
+        await page.keyboard.press('End');
+        await expect(choice('1/1/4')).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(menus).toHaveCount(0);
+        await expect(cutButton('1/1/1')).toBeFocused();
+        await join('1/1/4').click();
+        await expect(rows('1/1/1')).toBeFocused();
+
+        // A menu fades out in 150 ms, and a quick hand does its next gesture
+        // before the end. The fade is all but stopped for that gesture, then
+        // let go.
+        const session = await page.context().newCDPSession(page);
+        const setSpeed = (playbackRate: number): Promise<unknown> =>
+            session.send('Animation.setPlaybackRate', { playbackRate });
+        const fading = page.locator(
+            '[data-slot="dropdown-menu-content"][data-state="closed"]',
+        );
+
+        const cutAndStopTheFade = async (): Promise<void> => {
+            await cutButton('1/0/1').click();
+            await choice('1/0/24').click({ trial: true });
+            await setSpeed(0.01);
+            await choice('1/0/24').click();
+            await expect(setting(page, '1/0/24')).toBeVisible();
+        };
+
+        const expectToKeepTheFocus = async (target: Locator): Promise<void> => {
+            await expect(target).toBeFocused();
+            await expect(fading).toHaveCount(1);
+            await setSpeed(1);
+            await expect(menus).toHaveCount(0);
+            await expect(target).toBeFocused();
+        };
+
+        await session.send('Animation.enable');
+
+        // Joined again at once: the rows of the block keep the focus.
+        await cutAndStopTheFade();
+        await join('1/0/24').click();
+        await expectToKeepTheFocus(rows('1/0/1'));
+
+        // Another block cut at once, from the keyboard, with no button left
+        // for its menu: so do the rows of the new one.
+        await cutAndStopTheFade();
+        await openMenuOfCages();
+        await page.keyboard.press('Enter');
+        await expectToKeepTheFocus(rows('1/1/2'));
+    });
+
     test('a window opened before the faceplate was arranged elsewhere is refused, and says to open it again', async ({
         page,
         logIn,
