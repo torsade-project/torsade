@@ -278,6 +278,22 @@ class FaceplateArrangementTest extends NetworkTestCase
         $this->assertSame(['Façade disposée'], array_column($page['entries']['data'], 'event_label'));
     }
 
+    public function test_a_block_of_one_port_named_zero_is_named_in_the_log(): void
+    {
+        $this->member->ports()->delete();
+
+        foreach (range(0, 3) as $number) {
+            $this->port((string) $number);
+        }
+
+        $this->save(['0' => [1, 'columns'], '1' => [1, 'columns']])->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            '0 · 1 port · Une rangée · Déduit ; 1 à 3 · 3 ports · Une rangée · Réglé à la main',
+            ActivityPresenter::entry($this->lastEntry(ActivityEvent::DeviceMemberFaceplateArranged))['changes'][0]['new'],
+        );
+    }
+
     public function test_a_save_that_changes_nothing_writes_nothing(): void
     {
         $blocks = ['1/0/1' => [2, 'rows'], '1/1/1' => [1, 'columns']];

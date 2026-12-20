@@ -273,7 +273,8 @@ final class ActivityPresenter
                 $rows === 1 ? __('One row') : __('Two rows'),
                 $rows === 1 ? null : __(FaceplateNumbering::tryFrom((string) ($block['numbering'] ?? ''))?->label() ?? ''),
                 ($block['deduced'] ?? false) === true ? __('Deduced') : __('Set by hand'),
-            ]));
+                // Only the numbering can be missing: a port can be named "0".
+            ], fn (mixed $part): bool => $part !== null));
         }
 
         return implode(' ; ', $lines);
