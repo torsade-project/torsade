@@ -95,14 +95,15 @@ class NetworkAuthorizationTest extends NetworkTestCase
         // each for buildings, floors and rooms, two to create devices from
         // host names, seven for devices and three for their addresses;
         // then seven for device templates, four for the members of
-        // devices, five for their ports, three for their aggregates and
+        // devices, two for the faceplate of each, five for their ports,
+        // three for their aggregates and
         // four for the links between them; then four for the patch panels,
         // five for the jacks, two to cable a jack to a port of a panel,
         // five for the patch cords, three for the cords between panels,
         // four for the jack cords, seven for the trunks and their links,
         // and two for the layout of each of the physical and the logical
         // diagrams of a site.
-        $this->assertCount(124, $routes);
+        $this->assertCount(126, $routes);
 
         foreach ($routes as $route) {
             $ability = $this->abilityOf($route);
@@ -134,7 +135,7 @@ class NetworkAuthorizationTest extends NetworkTestCase
         }
 
         // Every creation, update and deletion, and the forms that lead to them.
-        $this->assertSame(105, $checked);
+        $this->assertSame(107, $checked);
 
         // Nothing was touched.
         $this->assertDatabaseCount('addressing_rules', 0);

@@ -574,6 +574,7 @@ const columnCount = computed<number>(() => (props.canEdit ? 9 : 7));
                  ticks its line below, and the other way round. -->
             <FaceplatesSection
                 v-if="ports.length > 0"
+                :device="device"
                 :members="members"
                 :faceplates="faceplates"
                 :ports="ports"

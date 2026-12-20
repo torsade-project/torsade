@@ -1,9 +1,11 @@
 <!-- torsade/resources/js/components/network/FaceplatesSection.vue -->
 <script setup lang="ts">
 import { TriangleAlert } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import FaceplateDialog from '@/components/network/FaceplateDialog.vue';
 import FaceplatePort from '@/components/network/FaceplatePort.vue';
 import MemberFaceplate from '@/components/network/MemberFaceplate.vue';
+import { Button } from '@/components/ui/button';
 import { trans } from '@/lib/i18n';
 import type { PortShape } from '@/lib/faceplate';
 import type {
@@ -18,6 +20,7 @@ import type {
 // boxes of a stack are in a rack, with one legend for all of them. They show
 // what is documented: no light, since nothing is asked to the devices.
 const props = defineProps<{
+    device: { name: string };
     members: DeviceMember[];
     faceplates: Faceplate[];
     // Every port of the device.
@@ -47,6 +50,23 @@ const boxes = computed<{ member: DeviceMember; faceplate: Faceplate }[]>(() =>
         return faceplate ? [{ member, faceplate }] : [];
     }),
 );
+
+// --- Arranging a faceplate ---------------------------------------------------
+
+const arranging = ref<boolean>(false);
+// Kept while the window fades out.
+const arrangedId = ref<number | null>(null);
+
+const arranged = computed(() =>
+    boxes.value.find(({ member }) => member.id === arrangedId.value),
+);
+
+const arrange = (member: DeviceMember): void => {
+    arrangedId.value = member.id;
+    arranging.value = true;
+};
+
+// --- Legend ------------------------------------------------------------------
 
 type LegendEntry = {
     key: string;
@@ -137,6 +157,34 @@ const connectors = computed<LegendEntry[]>(() => [
             :can-edit="canEdit"
             @toggle="emit('toggle', $event)"
             @locate="emit('locate', $event)"
+        >
+            <template v-if="canEdit && faceplate.blocks.length > 0" #actions>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    :aria-label="
+                        $t('Arrange the faceplate of the member :position', {
+                            position: member.position,
+                        })
+                    "
+                    data-test="arrange-faceplate"
+                    @click="arrange(member)"
+                >
+                    {{ $t('Arrange the faceplate') }}
+                </Button>
+            </template>
+        </MemberFaceplate>
+
+        <FaceplateDialog
+            v-if="canEdit && arranged"
+            :key="arranged.member.id"
+            :open="arranging"
+            :device="device"
+            :member="arranged.member"
+            :faceplate="arranged.faceplate"
+            :ports="portsById"
+            @close="arranging = false"
         />
     </div>
 </template>

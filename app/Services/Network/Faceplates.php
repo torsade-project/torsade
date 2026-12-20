@@ -4,6 +4,8 @@
 
 namespace App\Services\Network;
 
+use App\Enums\ActivityEvent;
+use App\Enums\FaceplateNumbering;
 use App\Enums\PortConnector;
 use App\Enums\PortMode;
 use App\Enums\Status;
@@ -11,8 +13,11 @@ use App\Models\Device;
 use App\Models\DeviceMember;
 use App\Models\FaceplateBlock;
 use App\Models\Port;
+use App\Services\Network\Concerns\RetriesCrossedWrites;
+use App\Support\Actor;
 use App\Support\FaceplateLayout;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The faceplate of each member of a device: its ports placed as on the box,
@@ -24,7 +29,11 @@ use Illuminate\Support\Collection;
  * the member where they differ from its box (App\Support\FaceplateLayout).
  * What a port is linked or cabled to, and its deviations, are those the page
  * of the device already works out for the table of its ports: nothing here
- * follows a cable, and nothing here queries the database.
+ * follows a cable, and showing a faceplate queries nothing.
+ *
+ * Arranging one goes through this class too: the settings of the member are
+ * replaced all at once, under its lock, and each change is written to the
+ * activity log.
  *
  * @phpstan-import-type Rows from FaceplateLayout
  * @phpstan-import-type PlacedPort from FaceplateLayout
@@ -35,6 +44,8 @@ use Illuminate\Support\Collection;
  */
 final class Faceplates
 {
+    use RetriesCrossedWrites;
+
     /** A cord or an active link uses the port. */
     public const string OCCUPIED = 'occupied';
 
@@ -43,6 +54,8 @@ final class Faceplates
 
     /** Nothing uses the port, a retired link aside. */
     public const string FREE = 'free';
+
+    public function __construct(private readonly ChangeLog $log) {}
 
     /**
      * The faceplates of a device, in the order of its members.
@@ -233,5 +246,189 @@ final class Faceplates
             ->implode(';');
 
         return hash('sha256', implode(';', array_map(fn (Port $port): string => $port->id.':'.$port->connector->value, $ports)).'|'.$settings);
+    }
+
+    // --- Arranging a faceplate --------------------------------------------------------
+
+    /**
+     * Arrange the faceplate of a member: every one of its blocks is given,
+     * by the port it starts at. Only what differs from what the ports tell
+     * is kept: the blocks cut by hand, and those whose rows or numbering are
+     * not the ones worked out. All the settings of the member are replaced
+     * at once, or none is.
+     *
+     * It is refused when the ports of the member or its settings changed
+     * since the faceplate was read, when a block starts at a port that is not
+     * one of the member, and when a block would go over two connectors.
+     *
+     * @param  list<array{first_port_id: int, row_count: int, numbering: FaceplateNumbering}>  $blocks  In any order.
+     * @return bool Whether a setting changed. Nothing is logged otherwise.
+     *
+     * @throws ValidationException Messages are keyed by field.
+     */
+    public function arrange(DeviceMember $member, array $blocks, string $version, Actor $actor): bool
+    {
+        return $this->replayingCrossedWrites(function () use ($member, $blocks, $version, $actor): bool {
+            [$member, $ports] = $this->locked($member);
+
+            if (! hash_equals(self::version($ports, $member->faceplateBlocks), $version)) {
+                throw ValidationException::withMessages([
+                    'version' => __('The ports or the faceplate of this member have changed in the meantime: open the window again.'),
+                ]);
+            }
+
+            return $this->write($member, $ports, $this->settingsFrom($ports, $blocks), $actor);
+        }, 'blocks');
+    }
+
+    /**
+     * Give the faceplate of a member back to what its ports tell: its
+     * settings go.
+     *
+     * @return bool Whether it had any.
+     *
+     * @throws ValidationException
+     */
+    public function reset(DeviceMember $member, Actor $actor): bool
+    {
+        return $this->replayingCrossedWrites(function () use ($member, $actor): bool {
+            [$member, $ports] = $this->locked($member);
+
+            return $this->write($member, $ports, [], $actor);
+        }, 'blocks');
+    }
+
+    /**
+     * The member as it is stored now, with its ports and its settings, kept
+     * from other changes until the end of the transaction. The member is
+     * locked first: two windows saved at once follow one another, and the
+     * second one sees what the first one wrote. A port that is changed or
+     * deleted meanwhile waits too.
+     *
+     * @return array{0: DeviceMember, 1: list<Port>}
+     */
+    private function locked(DeviceMember $member): array
+    {
+        $member = DeviceMember::query()->whereKey($member->id)->lockForUpdate()->firstOrFail();
+        $ports = array_values($member->ports()->sharedLock()->get()->all());
+
+        $member->load(['device.site', 'faceplateBlocks']);
+
+        return [$member, $ports];
+    }
+
+    /**
+     * The settings the blocks given call for, by the port each one starts
+     * at.
+     *
+     * @param  list<Port>  $ports
+     * @param  list<array{first_port_id: int, row_count: int, numbering: FaceplateNumbering}>  $blocks
+     * @return array<int, Rows>
+     *
+     * @throws ValidationException
+     */
+    private function settingsFrom(array $ports, array $blocks): array
+    {
+        $own = array_flip(array_map(fn (Port $port): int => $port->id, $ports));
+        $given = [];
+
+        foreach ($blocks as $index => $block) {
+            $first = $block['first_port_id'];
+
+            if (! isset($own[$first])) {
+                throw ValidationException::withMessages(["blocks.{$index}.first_port_id" => __('This port is not one of the member.')]);
+            }
+
+            if (isset($given[$first])) {
+                throw ValidationException::withMessages(["blocks.{$index}.first_port_id" => __('Two blocks start at this port.')]);
+            }
+
+            $given[$first] = [
+                'row_count' => $block['row_count'],
+                // One row has no numbering of its own.
+                'numbering' => $block['row_count'] === 1 ? FaceplateNumbering::Columns : $block['numbering'],
+            ];
+        }
+
+        $settings = [];
+
+        foreach (FaceplateLayout::blocks(self::placed($ports), $given) as $block) {
+            $first = $block['ports'][0];
+
+            if (! $block['arranged']) {
+                throw ValidationException::withMessages([
+                    'blocks' => __('A block always starts at the port :port: it is the first one, or its connector is not the one of the port before it.', ['port' => $ports[$own[$first]]->name]),
+                ]);
+            }
+
+            if ($block['cut'] || $given[$first] !== FaceplateLayout::deduced(count($block['ports']))) {
+                $settings[$first] = $given[$first];
+            }
+        }
+
+        return $settings;
+    }
+
+    /**
+     * Replace every setting of the member, and tell its blocks before and
+     * after in one entry of the activity log. Nothing is written when the
+     * settings are the ones it has.
+     *
+     * @param  list<Port>  $ports
+     * @param  array<int, Rows>  $settings
+     */
+    private function write(DeviceMember $member, array $ports, array $settings, Actor $actor): bool
+    {
+        $before = self::settingsOf($member->faceplateBlocks);
+
+        ksort($before);
+        ksort($settings);
+
+        if ($before === $settings) {
+            return false;
+        }
+
+        $member->faceplateBlocks()->delete();
+
+        foreach ($settings as $first => $rows) {
+            $member->faceplateBlocks()->create(['first_port_id' => $first, ...$rows]);
+        }
+
+        $this->log->noted(
+            ActivityEvent::DeviceMemberFaceplateArranged,
+            $member,
+            ['faceplate_blocks' => self::logged($ports, $before)],
+            ['faceplate_blocks' => self::logged($ports, $settings)],
+            $actor,
+        );
+
+        return true;
+    }
+
+    /**
+     * The blocks of a member as the activity log keeps them: the names of
+     * their first and last ports, how many they are, their rows, the
+     * numbering of these, and whether they are worked out from the ports.
+     *
+     * @param  list<Port>  $ports
+     * @param  array<int, Rows>  $settings
+     * @return list<array{first: string, last: string, ports: int, rows: int, numbering: string, deduced: bool}>
+     */
+    private static function logged(array $ports, array $settings): array
+    {
+        $names = [];
+
+        foreach ($ports as $port) {
+            $names[$port->id] = $port->name;
+        }
+
+        return array_map(fn (array $block): array => [
+            'first' => $names[$block['ports'][0]],
+            'last' => $names[$block['ports'][count($block['ports']) - 1]],
+            'ports' => count($block['ports']),
+            'rows' => $block['row_count'],
+            'numbering' => $block['numbering']->value,
+            'deduced' => ! $block['arranged'],
+        ], FaceplateLayout::blocks(self::placed($ports), $settings));
     }
 }

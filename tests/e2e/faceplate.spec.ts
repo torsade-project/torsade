@@ -626,3 +626,305 @@ for (const theme of ['dark', 'light'] as const) {
         );
     });
 }
+
+test.describe('arranging a faceplate', () => {
+    const dialog = (page: Page): Locator =>
+        page.locator('[data-test="faceplate-dialog"]');
+
+    // The settings of a block, by the port it starts at.
+    const setting = (page: Page, first: string): Locator =>
+        dialog(page).locator(
+            `[data-test="faceplate-setting"][data-first="${first}"]`,
+        );
+
+    const preview = (page: Page, name: string): Locator =>
+        dialog(page).locator(`[data-test="preview-port"][data-port="${name}"]`);
+
+    const expectPlace = async (
+        port: Locator,
+        row: number,
+        column: number,
+    ): Promise<void> => {
+        await expect(port).toHaveAttribute('data-row', String(row));
+        await expect(port).toHaveAttribute('data-column', String(column));
+    };
+
+    test('two rows are numbered by rows and a port is set apart, then the deduced faceplate is back', async ({
+        page,
+        logIn,
+    }) => {
+        await logIn('admin');
+        await openDevice(page, 'sw-etage-1');
+
+        await page
+            .getByRole('button', { name: 'Disposer la façade du membre 1' })
+            .click();
+        await expect(dialog(page)).toContainText('Disposer la façade');
+
+        // Two blocks, worked out from the ports: nothing to take away.
+        const settings = dialog(page).locator(
+            '[data-test="faceplate-setting"]',
+        );
+
+        await expect(settings).toHaveCount(2);
+        await expect(settings.nth(0)).toContainText(
+            '1/0/1 à 1/0/24 · RJ45 · 24 ports',
+        );
+        await expect(settings.nth(1)).toContainText(
+            '1/1/1 à 1/1/4 · SFP+ · 4 ports',
+        );
+        await expect(
+            settings.locator('[data-test="faceplate-deduced"]'),
+        ).toHaveText(['Déduit', 'Déduit']);
+        await expect(
+            dialog(page).locator('[data-test="faceplate-reset"]'),
+        ).toHaveCount(0);
+        // Another connector always starts a block: it is not joined.
+        await expect(
+            dialog(page).locator('[data-test="faceplate-join"]'),
+        ).toHaveCount(0);
+
+        // Each choice is drawn at once.
+        await expectPlace(preview(page, '1/0/2'), 2, 1);
+        await setting(page, '1/0/1')
+            .getByLabel('Numérotation du bloc 1/0/1 à 1/0/24')
+            .selectOption({ label: 'En rangées : la première moitié en haut' });
+        await expectPlace(preview(page, '1/0/2'), 1, 2);
+        await expectPlace(preview(page, '1/0/13'), 2, 1);
+        await expect(
+            setting(page, '1/0/1').locator('[data-test="faceplate-deduced"]'),
+        ).toHaveCount(0);
+
+        // One row has no numbering to choose.
+        await setting(page, '1/0/1')
+            .getByLabel('Rangées du bloc')
+            .selectOption({ label: 'Une rangée' });
+        await expect(
+            setting(page, '1/0/1').locator('[data-test="faceplate-numbering"]'),
+        ).toHaveCount(0);
+        await expectPlace(preview(page, '1/0/24'), 1, 24);
+        await setting(page, '1/0/1')
+            .getByLabel('Rangées du bloc')
+            .selectOption({ label: 'Deux rangées' });
+        await setting(page, '1/0/1')
+            .locator('[data-test="faceplate-numbering"]')
+            .selectOption('rows');
+
+        // The last copper port, set apart; then joined, and cut again.
+        const cut = async (first: string, port: string): Promise<void> => {
+            await setting(page, first)
+                .locator('[data-test="faceplate-cut"]')
+                .click();
+            await page
+                .getByRole('menuitem', { name: port, exact: true })
+                .click();
+        };
+
+        await cut('1/0/1', '1/0/24');
+        await expect(settings).toHaveCount(3);
+        await expect(setting(page, '1/0/24')).toContainText(
+            '1/0/24 · RJ45 · 1 port',
+        );
+        await expect(setting(page, '1/0/1')).toContainText(
+            '1/0/1 à 1/0/23 · RJ45 · 23 ports',
+        );
+        await setting(page, '1/0/24')
+            .getByRole('button', { name: 'Rattacher au bloc précédent' })
+            .click();
+        await expect(settings).toHaveCount(2);
+        await expect(
+            setting(page, '1/0/1').getByLabel('Rangées du bloc'),
+        ).toBeFocused();
+        await cut('1/0/1', '1/0/24');
+        await expectPlace(preview(page, '1/0/24'), 1, 1);
+        await expectPlace(preview(page, '1/0/13'), 2, 1);
+
+        await dialog(page).locator('[data-test="save-faceplate"]').click();
+        await expect(page.getByText('Façade enregistrée.')).toBeVisible();
+        await expect(dialog(page)).toHaveCount(0);
+
+        // The faceplate follows.
+        const blocks = faceplate(page).locator('[data-test="faceplate-block"]');
+
+        await expect(blocks).toHaveCount(3);
+        await expect(blocks.nth(0)).toHaveAttribute('data-numbering', 'rows');
+        await expectPlace(cell(page, '1/0/2'), 1, 2);
+        await expectPlace(cell(page, '1/0/12'), 1, 12);
+        await expectPlace(cell(page, '1/0/13'), 2, 1);
+        await expectPlace(cell(page, '1/0/24'), 1, 1);
+
+        // So do the arrows: from the end of the row above to the row below.
+        await cell(page, '1/0/12').focus();
+        await page.keyboard.press('ArrowRight');
+        await expect(cell(page, '1/0/13')).toBeFocused();
+        await page.keyboard.press('ArrowUp');
+        await expect(cell(page, '1/0/1')).toBeFocused();
+
+        // And the activity log tells both.
+        await page.goto('/activity-log?event=device_member.faceplate_arranged');
+
+        const entry = page.locator('[data-test^="activity-row-"]').first();
+
+        await expect(entry).toContainText('Façade disposée');
+        await expect(entry).toContainText('sw-etage-1 (Siège) › Membre 1');
+        await expect(entry).toContainText(
+            '1/0/1 à 1/0/24 · 24 ports · Deux rangées · En colonnes : 1 en haut, 2 en dessous · Déduit',
+        );
+        await expect(entry).toContainText(
+            '1/0/1 à 1/0/23 · 23 ports · Deux rangées · En rangées : la première moitié en haut · Réglé à la main',
+        );
+
+        // Back to what the ports tell, once confirmed.
+        await openDevice(page, 'sw-etage-1');
+        await page.locator('[data-test="arrange-faceplate"]').click();
+        await dialog(page)
+            .getByRole('button', { name: 'Rétablir la disposition déduite' })
+            .click();
+
+        const confirmation = page.locator('[data-test="confirm-dialog"]');
+
+        await expect(confirmation).toContainText(
+            'Rétablir la disposition déduite ?',
+        );
+        await confirmation.getByRole('button', { name: 'Annuler' }).click();
+        await expect(dialog(page)).toBeVisible();
+        await expect(settings).toHaveCount(3);
+        await dialog(page).locator('[data-test="faceplate-reset"]').click();
+        await confirmation.locator('[data-test="confirm-button"]').click();
+
+        await expect(
+            page.getByText('La façade est de nouveau déduite des ports.'),
+        ).toBeVisible();
+        await expect(dialog(page)).toHaveCount(0);
+        await expect(blocks).toHaveCount(2);
+        await expectPlace(cell(page, '1/0/2'), 2, 1);
+    });
+
+    test('a window opened on other ports is refused, and says to open it again', async ({
+        page,
+        logIn,
+    }) => {
+        await logIn('editor');
+        await openDevice(page, 'sw-serveurs');
+
+        const open = (member: number): Promise<void> =>
+            page
+                .getByRole('button', {
+                    name: `Disposer la façade du membre ${member}`,
+                })
+                .click();
+
+        // The second member is arranged in another tab meanwhile.
+        await open(2);
+
+        const other = await page.context().newPage();
+
+        await openDevice(other, 'sw-serveurs');
+        await other
+            .getByRole('button', { name: 'Disposer la façade du membre 2' })
+            .click();
+        await setting(other, '2/1/1')
+            .getByLabel('Rangées du bloc')
+            .selectOption({ label: 'Deux rangées' });
+        await dialog(other).locator('[data-test="save-faceplate"]').click();
+        await expect(other.getByText('Façade enregistrée.')).toBeVisible();
+
+        const refusal = dialog(page).locator('[data-test="faceplate-refused"]');
+        const save = dialog(page).locator('[data-test="save-faceplate"]');
+
+        await save.click();
+        await expect(refusal).toHaveText(
+            'Les ports ou la façade de ce membre ont changé entre-temps : rouvrez la fenêtre.',
+        );
+        // Saved again as it is, the window is refused again.
+        await save.click();
+        await expect(save).toBeEnabled();
+        await expect(refusal).toBeVisible();
+
+        // Open again, it starts from what is stored.
+        await dialog(page).getByRole('button', { name: 'Annuler' }).click();
+        await open(2);
+        await expect(refusal).toHaveCount(0);
+        await expect(
+            setting(page, '2/1/1').locator('[data-test="faceplate-rows"]'),
+        ).toHaveValue('2');
+
+        // The first member is as it was, and the second one is given back.
+        await dialog(page).locator('[data-test="faceplate-reset"]').click();
+        await page.locator('[data-test="confirm-button"]').click();
+        await expect(dialog(page)).toHaveCount(0);
+        await expect(
+            faceplate(page, 2).locator(
+                '[data-test="faceplate-block"][data-rows="2"]',
+            ),
+        ).toHaveCount(1);
+        await other.close();
+    });
+
+    test('the window holds in the screen, its buttons in sight, and a reader is not offered it', async ({
+        page,
+        logIn,
+    }) => {
+        await logIn('editor');
+
+        for (const viewport of [
+            { width: 1280, height: 600 },
+            { width: 360, height: 640 },
+        ]) {
+            await page.setViewportSize(viewport);
+            await openDevice(page, 'sw-coeur-01');
+            await page.locator('[data-test="arrange-faceplate"]').click();
+
+            // Four blocks: more than the window can show at once.
+            for (const port of ['1/0/25', '1/0/41']) {
+                await dialog(page)
+                    .locator('[data-test="faceplate-cut"]')
+                    .nth(port === '1/0/25' ? 0 : 1)
+                    .click();
+                await page
+                    .getByRole('menuitem', { name: port, exact: true })
+                    .click();
+            }
+
+            const bounds = await boundsOf(dialog(page));
+
+            expect(bounds.y).toBeGreaterThanOrEqual(0);
+            expect(bounds.y + bounds.height).toBeLessThanOrEqual(
+                viewport.height,
+            );
+            await expect(
+                dialog(page).locator('[data-test="save-faceplate"]'),
+            ).toBeInViewport({ ratio: 1 });
+            await expect(
+                dialog(page).getByRole('button', { name: 'Annuler' }),
+            ).toBeInViewport({ ratio: 1 });
+            expect(
+                await page.evaluate(
+                    () =>
+                        document.documentElement.scrollWidth >
+                        document.documentElement.clientWidth,
+                ),
+            ).toBe(false);
+
+            // Nothing is saved.
+            await page.keyboard.press('Escape');
+            await expect(dialog(page)).toHaveCount(0);
+            await expect(
+                page.locator('[data-test="faceplate-block"]'),
+            ).toHaveCount(2);
+        }
+    });
+
+    test('a reader is not offered to arrange a faceplate', async ({
+        page,
+        logIn,
+    }) => {
+        await logIn('reader');
+        await openDevice(page, 'sw-serveurs');
+
+        await expect(page.locator('[data-test="faceplate"]')).toHaveCount(2);
+        await expect(
+            page.locator('[data-test="arrange-faceplate"]'),
+        ).toHaveCount(0);
+    });
+});

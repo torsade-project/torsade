@@ -82,6 +82,21 @@ export const faceplateBlocks = (
 };
 
 /**
+ * Whether a block needs no setting: it starts where the ports part, and its
+ * rows are the ones worked out. The server keeps a setting for the others
+ * alone.
+ */
+export const isDeduced = (block: LaidOutBlock): boolean => {
+    const { row_count, numbering } = deducedRows(block.ports.length);
+
+    return (
+        !block.cut &&
+        block.row_count === row_count &&
+        block.numbering === numbering
+    );
+};
+
+/**
  * Where each port of a block goes, in the order of the block: the row 1 is
  * the one above, and the columns start at 1. With an odd number of ports,
  * the end of the row below stays empty.

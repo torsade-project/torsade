@@ -11,6 +11,7 @@ use App\Http\Controllers\Network\DeviceController;
 use App\Http\Controllers\Network\DeviceMemberController;
 use App\Http\Controllers\Network\DeviceTemplateController;
 use App\Http\Controllers\Network\DiagramLayoutController;
+use App\Http\Controllers\Network\FaceplateController;
 use App\Http\Controllers\Network\FloorController;
 use App\Http\Controllers\Network\HostnameDeviceController;
 use App\Http\Controllers\Network\IpAddressController;
@@ -39,6 +40,7 @@ use App\Models\Device;
 use App\Models\DeviceMember;
 use App\Models\DeviceTemplate;
 use App\Models\DiagramPosition;
+use App\Models\FaceplateBlock;
 use App\Models\Floor;
 use App\Models\IpAddress;
 use App\Models\IpRange;
@@ -250,6 +252,11 @@ Route::middleware(['auth'])->group(function () {
     Route::post('devices/{device}/members', [DeviceMemberController::class, 'store'])->can('create', DeviceMember::class)->name('device-members.store');
     Route::put('device-members/{deviceMember}', [DeviceMemberController::class, 'update'])->can('update', 'deviceMember')->name('device-members.update');
     Route::delete('device-members/{deviceMember}', [DeviceMemberController::class, 'destroy'])->can('delete', 'deviceMember')->name('device-members.destroy');
+
+    // How the faceplate of a member is drawn where it differs from what its
+    // ports tell: saved all at once, or given back to them.
+    Route::put('device-members/{deviceMember}/faceplate', [FaceplateController::class, 'update'])->can('update', FaceplateBlock::class)->name('device-members.faceplate.update');
+    Route::delete('device-members/{deviceMember}/faceplate', [FaceplateController::class, 'destroy'])->can('delete', FaceplateBlock::class)->name('device-members.faceplate.destroy');
 
     // The ports of a device are read on its page too. A series of ports
     // is added to one of its members; the ports ticked in its table are

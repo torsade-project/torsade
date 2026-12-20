@@ -9,6 +9,7 @@ use App\Enums\AggregateProtocol;
 use App\Enums\CableGrade;
 use App\Enums\DeviceType;
 use App\Enums\DiagramView;
+use App\Enums\FaceplateNumbering;
 use App\Enums\GatewayPosition;
 use App\Enums\IpAssignment;
 use App\Enums\LinkMedium;
@@ -209,6 +210,7 @@ final class ActivityPresenter
             'devices_count' => __('Number of devices'),
             'nodes_count' => __('Number of elements'),
             'panels_count' => __('Number of panels'),
+            'faceplate_blocks' => __('Blocks of the faceplate'),
             default => $field,
         };
     }
@@ -222,6 +224,7 @@ final class ActivityPresenter
             $field === 'is_active' => $value ? __('Active') : __('Inactive'),
             $field === 'two_factor_required', $field === 'is_technical' => $value ? __('Yes') : __('No'),
             $field === 'enabled' => $value ? __('Enabled (masculine)') : __('Disabled (masculine)'),
+            $field === 'faceplate_blocks' && is_array($value) => self::faceplateBlocks($value),
             // A field that was emptied, or was empty before the change.
             $value === null => '—',
             $field === 'status' && is_string($value) => __(Status::tryFrom($value)?->label($feminine) ?? $value),
@@ -245,6 +248,35 @@ final class ActivityPresenter
             is_scalar($value) => (string) $value,
             default => (string) json_encode($value),
         };
+    }
+
+    /**
+     * The blocks of a faceplate, in the words of the window that arranges
+     * it: "1/0/1 to 1/0/24 · 24 ports · Two rows · By columns: 1 above, 2
+     * below · Deduced ; MGMT · 1 port · One row · Set by hand".
+     *
+     * @param  array<mixed>  $blocks
+     */
+    private static function faceplateBlocks(array $blocks): string
+    {
+        $lines = [];
+
+        foreach ($blocks as $block) {
+            $block = (array) $block;
+            $first = (string) ($block['first'] ?? '');
+            $last = (string) ($block['last'] ?? '');
+            $rows = (int) ($block['rows'] ?? 1);
+
+            $lines[] = implode(' · ', array_filter([
+                $first === $last ? $first : __(':first to :last', ['first' => $first, 'last' => $last]),
+                trans_choice(':count port|:count ports', (int) ($block['ports'] ?? 0)),
+                $rows === 1 ? __('One row') : __('Two rows'),
+                $rows === 1 ? null : __(FaceplateNumbering::tryFrom((string) ($block['numbering'] ?? ''))?->label() ?? ''),
+                ($block['deduced'] ?? false) === true ? __('Deduced') : __('Set by hand'),
+            ]));
+        }
+
+        return implode(' ; ', $lines);
     }
 
     /**
