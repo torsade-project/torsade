@@ -248,7 +248,7 @@ Rôle : `editor` ou `admin`.
 
 Rôle : `reader`, `editor` ou `admin`.
 
-La section **Ports** de la page d'un équipement montre ses ports membre par membre, chaque membre avec son rôle et son nombre de ports. Pour chaque port :
+La section **Ports** de la page d'un équipement dessine d'abord la façade de chaque membre (voir [Lire la façade d'un équipement](#lire-la-façade-dun-équipement)), puis montre ses ports dans un tableau, membre par membre, chaque membre avec son rôle et son nombre de ports. Pour chaque port, le tableau donne :
 
 | Colonne                 | Ce qu'elle montre                                                                                                                                                                                                                                                                                                                               |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -261,6 +261,66 @@ La section **Ports** de la page d'un équipement montre ses ports membre par mem
 | **Description**         | Ce qui est branché sur le port, ou pourquoi il est désactivé.                                                                                                                                                                                                                                                                                   |
 
 Pour un `editor` ou un `admin`, la ligne d'un port sans cordon porte l'icône **Brancher sur une prise**, qui le branche sur une prise murale du site, et celle d'un port branché l'icône **Débrancher** (voir [Brancher un équipement sur une prise](cablage.md#brancher-un-équipement-sur-une-prise)). Au-dessus des ports, **Débrasser tous ses ports** et **Débrancher tous ses ports** n'apparaissent que lorsqu'au moins un port est brassé, ou branché.
+
+## Lire la façade d'un équipement
+
+Rôle : `reader`, `editor` ou `admin`.
+
+En tête de la section **Ports**, chaque membre est dessiné comme on le voit dans la baie : ses ports à leur place, avec leur numéro au-dessus ou au-dessous. Les membres d'une stack ont chacun leur boîtier, l'un sous l'autre. La façade montre l'état déclaré du réseau : Torsade n'interroge aucun équipement, et ne dit pas si un port est allumé.
+
+Chaque case est un port :
+
+| Ce que montre la case          | Sens                                                                                                                                               |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Case vide                      | **Libre** : ni cordon, ni liaison en service. Une liaison retirée ne compte pas.                                                                   |
+| Case pleine                    | **Occupé (cordon ou liaison)** : un cordon de brassage, un cordon de prise ou une liaison active.                                                  |
+| Contour en pointillé           | **Liaison prévue**, sans cordon.                                                                                                                   |
+| Trait en diagonale             | **Désactivé**, par-dessus l'état du port.                                                                                                          |
+| Un nombre                      | Le VLAN non étiqueté d'un port en accès.                                                                                                           |
+| La lettre T                    | Un port en trunk. Rien n'est écrit pour un port sans mode.                                                                                         |
+| Icône d'avertissement          | **Écart** : le port a au moins un écart, dont sa ligne du tableau donne la raison.                                                                 |
+| Accolade et nom sous des ports | Les ports d'un agrégat qui se suivent. Leur case montre le VLAN ou le trunk de l'agrégat.                                                          |
+| Forme de la case               | **RJ45**, avec l'encoche de sa prise, **Cage SFP** (SFP, SFP+ ou SFP28) ou **Cage QSFP** (QSFP+ ou QSFP28). Un autre connecteur n'a pas d'encoche. |
+
+Survolez un port pour lire le reste : connecteur et débit, PoE, VLAN, équipement et port d'en face, chemin de son câblage, prise, description et raison de ses écarts. Échap ferme cette bulle. Sur un écran tactile, un `editor` ou un `admin` l'ouvre en touchant le port ; pour un `reader`, elle s'affiche tant que le doigt reste posé, puis le toucher mène à la ligne du port, qui donne les mêmes informations.
+
+Pour un `reader`, un clic sur un port mène à sa ligne dans le tableau. Pour un `editor` ou un `admin`, il le sélectionne (voir [Régler plusieurs ports à la fois](#régler-plusieurs-ports-à-la-fois)).
+
+Au clavier, la touche Tab entre dans la façade d'un membre et en sort. Les flèches gauche et droite vont d'un port à l'autre dans l'ordre du membre, les flèches haut et bas d'une rangée à l'autre, Début et Fin au premier et au dernier port. Entrée mène à la ligne du port.
+
+Une façade plus large que la page, comme celle d'un switch de 48 ports sur l'écran d'un ordinateur portable, défile dans son cadre.
+
+### Comment les ports sont placés
+
+Torsade déduit la façade des ports, sans rien demander :
+
+- dans l'ordre du membre, une suite de ports de même connecteur forme un bloc ;
+- un bloc de plus de 12 ports a deux rangées, numérotées en colonnes : 1 en haut, 2 en dessous, 3 en haut ; les autres n'en ont qu'une.
+
+Exemple de la démonstration : `sw-etage-1` a 24 ports RJ45 sur deux rangées, `1/0/1` au-dessus de `1/0/2`, puis ses 4 cages SFP+ sur une rangée.
+
+Quand le boîtier est fait autrement, un `editor` ou un `admin` corrige sa façade.
+
+## Disposer la façade d'un membre
+
+Rôle : `editor` ou `admin`.
+
+1. Au-dessus de la façade du membre, cliquez sur **Disposer la façade**. La fenêtre donne une ligne par bloc, avec ses ports, son connecteur et leur nombre, et la mention **Déduit** tant que rien ne s'écarte de la déduction.
+2. Pour chaque bloc, choisissez **Une rangée** ou **Deux rangées**, puis, avec deux rangées, leur numérotation : **En colonnes : 1 en haut, 2 en dessous** ou **En rangées : la première moitié en haut**.
+3. Pour séparer des ports des précédents, cliquez sur **Couper avant…** et choisissez le premier port du nouveau bloc. **Rattacher au bloc précédent** annule cette coupure. Un changement de connecteur commence toujours un bloc.
+4. Vérifiez l'**Aperçu de la façade**, qui suit chaque choix, puis cliquez sur **Enregistrer**.
+
+Deux exemples :
+
+- un port d'administration à part : sur un switch dont le port `MGMT` vient après `1/0/24`, choisissez **Couper avant…**, puis `MGMT`. Les 24 premiers ports gardent leurs deux rangées, et `MGMT` a son propre bloc ;
+- un boîtier numéroté en rangées, 1 à 12 en haut et 13 à 24 en bas : sur la ligne du bloc, choisissez **En rangées : la première moitié en haut**.
+
+À savoir :
+
+- seules les différences avec la déduction sont enregistrées, et le journal garde les blocs d'avant et d'après ;
+- un réglage suit le port où son bloc commence : supprimer ce port supprime le réglage. Les autres ports d'un bloc coupé à la main rejoignent alors le bloc précédent ; ceux du premier bloc, ou d'un bloc commencé par un changement de connecteur, reprennent la disposition déduite ;
+- si les ports du membre ou sa façade ont changé depuis l'ouverture de la fenêtre, l'enregistrement est refusé : rouvrez-la ;
+- **Rétablir la disposition déduite** supprime tous les réglages du membre, après confirmation. Ce bouton n'apparaît que s'il y en a.
 
 ## Modifier un port
 
@@ -341,6 +401,7 @@ Exemple de la démonstration : sur `sw-coeur-02`, le port `1/1/3`, vers l'atelie
 Rôle : `editor` ou `admin`.
 
 1. Dans la section **Ports**, cochez les ports voulus :
+    - sur la façade : un clic sur un port, ou la touche Espace, le coche ou le décoche, et sa ligne du tableau avec lui ;
     - un par un, avec la case de leur ligne ;
     - par plage : cochez un port, puis cliquez sur la case d'un autre en tenant la touche Maj : tous les ports entre les deux suivent ;
     - tout un membre, avec **Tout le membre** sur la ligne du membre.

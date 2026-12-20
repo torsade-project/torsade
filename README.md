@@ -50,7 +50,7 @@ Torsade n'est pas un outil de supervision : il ne scanne rien, ne collecte rien 
 - **Plan d'adressage IPv4** : sites, VLAN, sous-réseaux typés, plages DHCP, fixes ou réservées, adresses IP, prochaine adresse libre, plan dessiné case par case.
 - **Norme de l'organisation** : catalogue des VLAN, blocs d'adressage, règle d'adressage qui propose sous-réseaux, passerelles et plages, application de la norme à un site en une action.
 - **Écarts** : tout décalage entre la norme et l'existant, ou entre deux objets déclarés, est signalé avec sa raison, sans jamais bloquer la saisie.
-- **Lieux et équipements** : bâtiments, étages, locaux ; modèles d'équipement, stacks, ports, modes d'accès et trunk, agrégats.
+- **Lieux et équipements** : bâtiments, étages, locaux ; modèles d'équipement, stacks, façade de chaque équipement, ports, modes d'accès et trunk, agrégats.
 - **Liaisons et câblage** : liaisons entre équipements, panneaux de brassage, prises murales, cordons, chemin complet d'une prise jusqu'au port et à son VLAN.
 - **Schémas** physique et logique de chaque site, générés depuis les données, placés à la main si besoin, exportés en SVG et imprimables.
 - **Recherche** depuis chaque page : adresse, préfixe, VLAN, adresse MAC, port ou nom.
