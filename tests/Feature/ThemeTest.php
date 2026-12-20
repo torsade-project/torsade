@@ -103,6 +103,9 @@ class ThemeTest extends TestCase
             'primary-foreground' => ['primary'],
             'destructive-foreground' => ['destructive'],
             'on-success' => ['pair-green'],
+            // What a full cell holds, on a faceplate or on a patch panel, and
+            // the words of a tooltip.
+            'background' => ['plan-documented', 'foreground'],
             'accent-foreground' => ['accent'],
             'secondary-foreground' => ['secondary'],
             'sidebar-foreground' => ['sidebar-background'],
@@ -121,6 +124,8 @@ class ThemeTest extends TestCase
             'pair-green' => ['sunken', 'background', 'card', 'sidebar-accent'],
             'pair-brown' => ['sunken', 'background'],
             'link' => ['sunken', 'background', 'card'],
+            // The ring around a port selected on a faceplate.
+            'pair-blue' => ['sunken'],
         ];
 
         foreach (['4.5' => $texts, '3' => $marks] as $minimum => $group) {

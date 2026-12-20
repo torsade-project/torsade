@@ -7,6 +7,7 @@ import { toast } from 'vue-sonner';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import CabledSteps from '@/components/network/CabledSteps.vue';
 import Deviation from '@/components/network/Deviation.vue';
+import FaceplatesSection from '@/components/network/FaceplatesSection.vue';
 import JackPlugDialog from '@/components/network/JackPlugDialog.vue';
 import LinkDialog from '@/components/network/LinkDialog.vue';
 import PortDialog from '@/components/network/PortDialog.vue';
@@ -19,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { useLocationTarget } from '@/composables/useLocationTarget';
 import { trans, transChoice } from '@/lib/i18n';
 import { formatCount } from '@/lib/numbers';
+import { poeOf, viaAggregate } from '@/lib/ports';
 import { show as showDevice } from '@/routes/devices';
 import { destroyAll as unplugAll } from '@/routes/devices/jack-cords';
 import { destroyAll as unpatchAll } from '@/routes/devices/patch-cords';
@@ -28,6 +30,7 @@ import { show as showPanel } from '@/routes/patch-panels';
 import { destroy, destroyMany, updateMany } from '@/routes/ports';
 import type {
     DeviceMember,
+    Faceplate,
     LinkableDevices,
     LinkDraft,
     MediumOption,
@@ -41,9 +44,11 @@ import type {
     VlanGroup,
 } from '@/types';
 
-// The ports of a device, grouped by member. A device without a member has
+// The ports of a device, on the faceplate of each member, then in a table
+// grouped by member. A device without a member has
 // none: choosing a template, or adding ports, gives it its first member.
-// Ports are ticked one by one, by range or a whole member at a time, and
+// Ports are ticked one by one, on their faceplate or in the table, by range
+// or a whole member at a time, and
 // what is ticked is changed, linked or deleted together. A port is linked
 // to a port of another device from its line.
 const props = defineProps<{
@@ -57,6 +62,8 @@ const props = defineProps<{
     members: DeviceMember[];
     // Every port of the device, in the order of its member.
     ports: Port[];
+    // The same ports placed as on the box of each member.
+    faceplates: Faceplate[];
     // Its aggregates: a port of an aggregate shows what the aggregate
     // carries.
     aggregates: PortAggregate[];
@@ -89,8 +96,22 @@ const groups = computed<{ member: DeviceMember; ports: Port[] }[]>(() =>
     })),
 );
 
-// The port a link leads to, as the page opens: marked in the table.
+// The port a link leads to, as the page opens, or the one its faceplate
+// does: marked in the table.
 const target = useLocationTarget();
+
+// From the faceplate to the line of a port: brought into sight, marked, and
+// given the focus, so that the keyboard goes on from there.
+const locate = async (port: Port): Promise<void> => {
+    target.value = `port-${port.id}`;
+
+    await nextTick();
+
+    const line = document.getElementById(`port-${port.id}`);
+
+    line?.scrollIntoView({ block: 'center' });
+    line?.focus({ preventScroll: true });
+};
 
 // Every port as the table shows them, from top to bottom.
 const shown = computed<Port[]>(() =>
@@ -237,7 +258,7 @@ watch(
     },
 );
 
-const toggle = (port: Port, event: MouseEvent): void => {
+const toggle = (port: Port, event: { shiftKey: boolean }): void => {
     const tick = !selected.value.has(port.id);
     const next = new Set(selected.value);
     const ids = shown.value.map((one) => one.id);
@@ -461,30 +482,6 @@ const linked = (): void => {
 const choosingTemplate = ref<boolean>(false);
 const addingSeries = ref<boolean>(false);
 
-// What a port can power: the standard, and the word of the manufacturer
-// when there is one.
-const poeOf = (port: Port): string | null => {
-    if (port.poe_type === 'none') {
-        return null;
-    }
-
-    return port.poe_label
-        ? `${port.poe_type_label} (${port.poe_label})`
-        : port.poe_type_label;
-};
-
-// The mode and the VLANs of a port of an aggregate are those of the
-// aggregate: "via Po1: Trunk, native 99: 10, 20".
-const viaAggregate = (aggregate: { id: number; name: string }): string => {
-    const summary =
-        props.aggregates.find((one) => one.id === aggregate.id)?.summary ??
-        null;
-
-    return summary === null
-        ? trans('via :name: no mode', { name: aggregate.name })
-        : trans('via :name: :summary', { name: aggregate.name, summary });
-};
-
 const columnCount = computed<number>(() => (props.canEdit ? 9 : 7));
 </script>
 
@@ -573,6 +570,20 @@ const columnCount = computed<number>(() => (props.canEdit ? 9 : 7));
         </div>
 
         <template v-else>
+            <!-- The ports as they are seen on the box. Ticking one there
+                 ticks its line below, and the other way round. -->
+            <FaceplatesSection
+                v-if="ports.length > 0"
+                :members="members"
+                :faceplates="faceplates"
+                :ports="ports"
+                :aggregates="aggregates"
+                :selected="selected"
+                :can-edit="canEdit"
+                @toggle="toggle($event, { shiftKey: false })"
+                @locate="locate"
+            />
+
             <!-- What is done to the ports ticked. It stays in sight while
                  a long table is scrolled. -->
             <div
@@ -769,6 +780,9 @@ const columnCount = computed<number>(() => (props.canEdit ? 9 : 7));
                                     ? 'bg-accent'
                                     : undefined
                             "
+                            :tabindex="
+                                target === `port-${port.id}` ? -1 : undefined
+                            "
                             data-test="port-row"
                             :data-port="port.name"
                         >
@@ -808,7 +822,9 @@ const columnCount = computed<number>(() => (props.canEdit ? 9 : 7));
                                     v-if="port.aggregate"
                                     class="text-muted-foreground"
                                     data-test="port-via-aggregate"
-                                    >{{ viaAggregate(port.aggregate) }}</span
+                                    >{{
+                                        viaAggregate(port.aggregate, aggregates)
+                                    }}</span
                                 >
                                 <span v-else-if="port.summary">{{
                                     port.summary

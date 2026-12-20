@@ -123,3 +123,23 @@ export const portMark = (name: string): string => {
         ? name
         : `${characters.slice(0, MARK_KEPT).join('')}…`;
 };
+
+// The outline a connector is drawn with: a copper jack, a small or a large
+// cage, or a plain cell for anything else.
+export type PortShape = 'rj45' | 'sfp' | 'qsfp' | 'other';
+
+export const portShape = (connector: string): PortShape => {
+    switch (connector) {
+        case 'rj45':
+            return 'rj45';
+        case 'sfp':
+        case 'sfp_plus':
+        case 'sfp28':
+            return 'sfp';
+        case 'qsfp_plus':
+        case 'qsfp28':
+            return 'qsfp';
+        default:
+            return 'other';
+    }
+};
