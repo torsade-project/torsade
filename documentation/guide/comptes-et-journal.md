@@ -209,7 +209,7 @@ Chaque entrée dit qui a fait quoi, sur quel objet, quand, avec les valeurs avan
 
 - Comptes : création, modification, changement de rôle, désactivation, réactivation ; exigence, levée de l'exigence et réinitialisation de la double authentification par un administrateur.
 - Authentification : connexion, échec de connexion avec sa raison, déconnexion, mot de passe modifié par l'utilisateur, mot de passe réinitialisé, double authentification activée ou désactivée par l'utilisateur. Chaque entrée porte l'adresse IP du poste.
-- Documentation réseau : chaque création, modification et suppression d'objet (sites, lieux, norme, VLAN, sous-réseaux, plages, adresses, équipements, ports, liaisons, panneaux, rocades, prises, cordons), ainsi que l'enregistrement de la disposition d'un schéma ou son retour à la disposition automatique.
+- Documentation réseau : chaque création, modification et suppression d'objet (sites, lieux, norme, VLAN, sous-réseaux, plages, adresses, équipements, ports, liaisons, panneaux, rocades, prises, cordons), ainsi que l'enregistrement de la disposition d'un schéma ou son retour à la disposition automatique, et celui de la façade d'un membre ou son retour à la disposition déduite.
 - Commandes : les commandes d'administration lancées sur le serveur, avec leur issue.
 - Conservation : chaque suppression d'entrées arrivées au terme de leur durée de conservation, en une seule entrée.
 

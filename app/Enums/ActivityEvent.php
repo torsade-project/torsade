@@ -111,6 +111,8 @@ enum ActivityEvent: string
     case DeviceMemberDeleted = 'device_member.deleted';
     // A series of ports added to a member: one entry for all of them.
     case DeviceMemberPortsAdded = 'device_member.ports_added';
+    // How its faceplate is drawn: every block of ports, before and after.
+    case DeviceMemberFaceplateArranged = 'device_member.faceplate_arranged';
 
     case PortCreated = 'port.created';
     case PortUpdated = 'port.updated';
@@ -278,6 +280,7 @@ enum ActivityEvent: string
             self::DeviceMemberUpdated => 'Member updated',
             self::DeviceMemberDeleted => 'Member deleted',
             self::DeviceMemberPortsAdded => 'Ports added',
+            self::DeviceMemberFaceplateArranged => 'Faceplate arranged',
             self::PortCreated => 'Port created',
             self::PortUpdated => 'Port updated',
             self::PortDeleted => 'Port deleted',

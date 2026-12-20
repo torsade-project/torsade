@@ -20,6 +20,10 @@ Groupe de ports d'un même équipement qui fonctionnent comme un seul lien, plus
 
 Câble optique actif : une fibre livrée avec ses émetteurs, qui se branche directement dans deux ports SFP+ ou QSFP+. Il va d'un port à l'autre sans traverser de panneau. Voir [liaisons](liaisons.md).
 
+## Bloc (d'une façade)
+
+Suite de ports dessinés ensemble sur la façade d'un membre, sur une ou deux rangées. Un changement de connecteur commence toujours un bloc ; on peut aussi en couper un avant un port, pour mettre à part un port d'administration. Voir [équipements et ports](equipements-et-ports.md#comment-les-ports-sont-placés).
+
 ## Bloc d'adressage
 
 Préfixe IPv4 réservé à l'organisation (par exemple `10.0.0.0/8`) ou à un site (`10.1.0.0/16`), dans lequel se rangent les sous-réseaux. Le bloc d'un site est l'enveloppe de tous ses sous-réseaux, pas le réseau d'un de ses VLAN ; un site sans plan hiérarchique peut n'en avoir aucun. Il fait partie de la norme. Voir [norme](norme.md).
@@ -92,6 +96,10 @@ Ce que les utilisateurs ont saisi dans Torsade, et non ce qu'un outil aurait mes
 
 Se dit d'un VLAN transporté avec son numéro dans chaque trame, ce qui permet à un même câble de porter plusieurs VLAN. Un port en trunk porte des VLAN étiquetés ; le VLAN voix d'un port en accès est étiqueté. Voir [équipements et ports](equipements-et-ports.md).
 
+## Façade
+
+Dessin d'un membre d'un équipement, ses ports placés comme sur le boîtier, avec leur VLAN, ce qui les utilise et leurs écarts. Elle est déduite des ports et se corrige membre par membre. Voir [équipements et ports](equipements-et-ports.md#lire-la-façade-dun-équipement).
+
 ## Journal
 
 Historique en lecture seule de toutes les créations, modifications et suppressions, et des événements de connexion : qui, quand, quoi, avant et après. Les entrées sont supprimées au terme de leur durée de conservation, un an par défaut. Voir [comptes et journal](comptes-et-journal.md).
@@ -131,6 +139,10 @@ Se dit d'un VLAN transporté sans numéro dans les trames : le VLAN d'un port en
 ## Norme
 
 Conventions de l'organisation : catalogue des VLAN, blocs d'adressage, règle d'adressage. Elle s'oppose à l'existant, et leurs différences sont les écarts. Voir [norme](norme.md).
+
+## Numérotation en colonnes, en rangées
+
+Les deux façons de numéroter les ports d'un boîtier sur deux rangées. En colonnes, le port 2 est sous le port 1, et le 3 à côté du 1 ; en rangées, la première moitié des ports est en haut, l'autre en bas. Voir [équipements et ports](equipements-et-ports.md#disposer-la-façade-dun-membre).
 
 ## OM et OS
 

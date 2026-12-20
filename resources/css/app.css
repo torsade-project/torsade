@@ -492,6 +492,111 @@
         color: var(--background);
     }
 
+    /*
+      A port of the faceplate of a device, as it is seen on the box: a copper
+      jack with its notch, or the cage of a module. What uses the port is told
+      by the shape of the cell, as on the address plan and on a patch panel:
+      empty, full, dashed; a port that is shut down is struck through on top
+      of it. The colour never tells anything alone.
+    */
+    .faceplate-port {
+        @apply flex w-8.5 flex-col items-center gap-1.25;
+    }
+
+    /* The row below has its marks under its cells, as printed on a box. */
+    .faceplate-port[data-edge='bottom'] {
+        @apply flex-col-reverse;
+    }
+
+    .faceplate-port[data-shape='sfp'] {
+        @apply w-11;
+    }
+
+    .faceplate-port[data-shape='qsfp'] {
+        @apply w-14;
+    }
+
+    .faceplate-mark {
+        @apply h-3 max-w-[calc(100%+--spacing(1))] shrink-0 truncate font-mono text-xs leading-none text-subtle-foreground;
+    }
+
+    .faceplate-cell {
+        @apply relative flex h-6.5 w-full shrink-0 items-center justify-center rounded-xs border font-mono text-xs leading-none;
+
+        --cell-outline: var(--plan-free);
+        --cell-stroke: var(--plan-free);
+
+        border-color: var(--cell-outline);
+    }
+
+    .faceplate-port[data-shape='sfp'] .faceplate-cell,
+    .faceplate-port[data-shape='qsfp'] .faceplate-cell {
+        @apply h-5;
+    }
+
+    /* The notch of a copper jack, on the outer side of its row. It stands out
+       of the cell: within it, it would not be seen on a full one. */
+    .faceplate-port[data-shape='rj45'] .faceplate-cell::before {
+        @apply absolute bottom-full left-1/2 mb-px h-0.75 w-2.5 -translate-x-1/2;
+
+        content: '';
+        background-color: var(--cell-outline);
+    }
+
+    .faceplate-port[data-shape='rj45'][data-edge='bottom']
+        .faceplate-cell::before {
+        @apply top-full bottom-auto mt-px mb-0;
+    }
+
+    /* A cord or an active link: a full cell. */
+    .faceplate-cell[data-state='occupied'] {
+        --cell-outline: var(--plan-documented);
+        --cell-stroke: var(--background);
+
+        background-color: var(--plan-documented);
+        color: var(--background);
+    }
+
+    /* A planned link, without a cord: an empty cell with a dashed outline. */
+    .faceplate-cell[data-state='planned'] {
+        --cell-outline: var(--link);
+
+        border: 1.5px dashed var(--cell-outline);
+    }
+
+    /* Shut down: struck through, whatever its state. */
+    .faceplate-cell[data-disabled='true'] {
+        background-image: linear-gradient(
+            to top right,
+            transparent calc(50% - 0.75px),
+            var(--cell-stroke) calc(50% - 0.75px),
+            var(--cell-stroke) calc(50% + 0.75px),
+            transparent calc(50% + 0.75px)
+        );
+    }
+
+    /* Selected, as its line of the table is. */
+    .faceplate-cell[data-selected='true'] {
+        box-shadow: 0 0 0 2px var(--pair-blue);
+    }
+
+    /* The braces that name the aggregates, under the columns of a block. */
+    .faceplate-braces {
+        @apply mt-2 grid auto-cols-[--spacing(8.5)] justify-start gap-x-1 gap-y-1;
+    }
+
+    .faceplate-braces[data-shape='sfp'] {
+        @apply auto-cols-[--spacing(11)];
+    }
+
+    .faceplate-braces[data-shape='qsfp'] {
+        @apply auto-cols-[--spacing(14)];
+    }
+
+    .faceplate-brace {
+        @apply min-w-0 rounded-b-xs border border-t-0 border-border-strong px-0.5 pt-0.5 pb-1 text-center font-mono text-xs leading-none;
+    }
+
     .table-dense td {
         @apply px-2 py-2.25 first:pl-3.5 last:pr-3.5;
     }

@@ -1,5 +1,6 @@
 // torsade/resources/js/types/network.ts
 import type { AddressingRuleParams } from '@/lib/addressingRule';
+import type { FaceplateRows } from '@/lib/faceplate';
 
 // What the server sends about the network documentation. Every shape is an
 // explicit list built by the server, never a whole database record.
@@ -973,6 +974,62 @@ export type AggregateDraft = {
     untagged_vlan_id: number | null;
     tagged_vlan_ids: number[];
     port_ids: number[];
+};
+
+// One port on the faceplate of its member. What else is told of it is on its
+// line of the table.
+export type FaceplateCell = {
+    id: number;
+    // The row 1 is the one above; the columns start at 1.
+    row: number;
+    column: number;
+    // What is written by the port: the number its name ends with.
+    mark: string;
+    // A cord or an active link, a link that is only planned, or nothing.
+    connection: 'occupied' | 'planned' | 'free';
+    enabled: boolean;
+    // The number of the VLAN of an access port, a letter for a trunk.
+    content: string | null;
+    // Told when its link is not in use: planned, or retired.
+    link_status: string | null;
+    // Where its cord leads, "PB-A 3 › R-01 › PB-B 3".
+    path: string | null;
+};
+
+// Ports of one connector that go together on the box, on one or two rows.
+export type FaceplateBlock = FaceplateRows & {
+    connector: string;
+    connector_label: string;
+    columns: number;
+    // A setting of the member starts the block; "cut": nothing else parts
+    // it from the block before.
+    arranged: boolean;
+    cut: boolean;
+    ports: FaceplateCell[];
+    // The runs of ports of an aggregate, by the columns they cover.
+    aggregates: {
+        id: number;
+        name: string;
+        from: number;
+        to: number;
+        line: number;
+    }[];
+};
+
+export type Faceplate = {
+    member_id: number;
+    template: string | null;
+    // Where the member is, when it is not where its device is.
+    place: string | null;
+    // Changes with the ports of the member and with its settings.
+    version: string;
+    counts: {
+        ports: number;
+        occupied: number;
+        disabled: number;
+        deviations: number;
+    };
+    blocks: FaceplateBlock[];
 };
 
 export type PortAggregate = {

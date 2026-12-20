@@ -65,10 +65,11 @@ final class ChangeLog
     /**
      * Record something that happened to an object and is neither its
      * creation, a change of its own values nor its deletion: an address
-     * attached to a device. The entry holds the values the event names.
+     * attached to a device. The entry holds the values the event names; one
+     * of them can be a list, told line by line: the blocks of a faceplate.
      *
-     * @param  array<string, scalar|null>  $old
-     * @param  array<string, scalar|null>  $new
+     * @param  array<string, scalar|list<array<string, scalar>>|null>  $old
+     * @param  array<string, scalar|list<array<string, scalar>>|null>  $new
      */
     public function noted(ActivityEvent $event, Model&Auditable $subject, array $old, array $new, Actor $actor): void
     {

@@ -37,6 +37,7 @@ use App\Services\Network\CabledPaths;
 use App\Services\Network\CablingDeviations;
 use App\Services\Network\Deviations;
 use App\Services\Network\Devices;
+use App\Services\Network\Faceplates;
 use App\Services\Network\LinkDeviations;
 use App\Services\Network\OppositeAggregates;
 use App\Support\Actor;
@@ -162,7 +163,7 @@ class DeviceController extends Controller
      * The number of queries does not depend on the number of members, of
      * ports, of addresses nor of links.
      */
-    public function show(DeviceShowRequest $request, Device $device, Deviations $deviations, LinkDeviations $linkDeviations, CablingDeviations $cabling, CabledPaths $paths, OppositeAggregates $opposites): Response
+    public function show(DeviceShowRequest $request, Device $device, Deviations $deviations, LinkDeviations $linkDeviations, CablingDeviations $cabling, CabledPaths $paths, OppositeAggregates $opposites, Faceplates $faceplates): Response
     {
         $device->load(['site', 'room.floor.building'])->loadCount('ipAddresses');
 
@@ -205,7 +206,7 @@ class DeviceController extends Controller
         $aggregates = $aggregateModels->map(fn (PortAggregate $aggregate): array => NetworkPresenter::aggregate($aggregate, $aggregateDeviations[$aggregate->id] ?? []));
 
         $members = $device->members()
-            ->with(['template', 'room.floor.building'])
+            ->with(['template', 'room.floor.building', 'faceplateBlocks'])
             ->withCount('ports')
             ->get();
 
@@ -246,6 +247,9 @@ class DeviceController extends Controller
             // The ports of every member, in the order of each member: the
             // page groups them.
             'ports' => $ports->map(fn (Port $port): array => NetworkPresenter::port($port, $facing[$port->id] ?? null, $portDeviations[$port->id], $map->fromPort($port))),
+            // The same ports placed as on the box of each member, with what
+            // is told of them above.
+            'faceplates' => $faceplates->of($device, $members, $ports, $portDeviations, $map),
             // Its aggregates of ports, by name: their ports are those of
             // the list above that name them.
             'aggregates' => $aggregates,

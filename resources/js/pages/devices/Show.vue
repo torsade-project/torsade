@@ -35,6 +35,7 @@ import type {
     Device,
     DeviceAddress,
     DeviceMember,
+    Faceplate,
     JackChoices,
     LinkableDevices,
     LinkDeviationItem,
@@ -70,6 +71,8 @@ const props = defineProps<{
     memberLimits: MemberLimits;
     // Every port of the device, in the order of its member.
     ports: Port[];
+    // The same ports placed as on the box of each member.
+    faceplates: Faceplate[];
     portOptions: PortOptions;
     // Its aggregates of ports, by name.
     aggregates: PortAggregate[];
@@ -531,6 +534,7 @@ const confirmDeletion = (): void => {
             }"
             :members="members"
             :ports="ports"
+            :faceplates="faceplates"
             :aggregates="aggregates"
             :templates="templates"
             :options="portOptions"
