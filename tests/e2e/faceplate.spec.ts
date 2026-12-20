@@ -424,6 +424,11 @@ test('the tooltip of a port opens with the pointer and the focus, and closes wit
     // Closed while the pointer stays, then open on the next port.
     await page.keyboard.press('Escape');
     await expect(tooltip(page)).toHaveCount(0);
+
+    const { x, y } = await boundsOf(cell(page, '1/0/18'));
+
+    await page.mouse.move(x + 6, y + 8);
+    await expect(tooltip(page)).toHaveCount(0);
     await cell(page, '1/1/2').hover();
     await expect(tooltip(page)).toContainText(
         'Relié à sw-coeur-02 1/1/2, liaison prévue',
@@ -449,6 +454,41 @@ test('the tooltip of a port opens with the pointer and the focus, and closes wit
     await expect(tooltip(page)).toContainText('1/0/2');
     await page.keyboard.press('Escape');
     await expect(tooltip(page)).toHaveCount(0);
+    await expect(cell(page, '1/0/2')).toBeFocused();
+});
+
+test('the tooltip tells the port of the last gesture, of the pointer or of the keyboard', async ({
+    page,
+    logIn,
+}) => {
+    // Narrow enough for the faceplate to be scrolled under the pointer.
+    await page.setViewportSize({ width: 800, height: 900 });
+    await logIn('editor');
+    await openDevice(page, 'sw-etage-1');
+
+    // The mouse stays where it clicked while the arrows go on.
+    await cell(page, '1/0/5').click();
+    await expect(tooltip(page).locator('p').first()).toHaveText('1/0/5');
+
+    for (const [key, name] of [
+        ['ArrowRight', '1/0/6'],
+        ['End', '1/1/4'],
+        ['Home', '1/0/1'],
+        ['ArrowDown', '1/0/2'],
+    ]) {
+        await page.keyboard.press(key);
+        await expect(cell(page, name)).toBeFocused();
+        await expect(tooltip(page).locator('p').first()).toHaveText(name);
+        await expect(cell(page, name)).toHaveAttribute('aria-describedby', /./);
+        await expect(cell(page, '1/0/5')).not.toHaveAttribute(
+            'aria-describedby',
+            /./,
+        );
+    }
+
+    // The mouse moves: it tells its port again, and the focus stays.
+    await cell(page, '1/0/7').hover();
+    await expect(tooltip(page).locator('p').first()).toHaveText('1/0/7');
     await expect(cell(page, '1/0/2')).toBeFocused();
 });
 
@@ -736,6 +776,24 @@ test.describe('arranging a faceplate', () => {
             setting(page, '1/0/1').getByLabel('Rangées du bloc'),
         ).toBeFocused();
         await cut('1/0/1', '1/0/24');
+
+        // From the keyboard, a cut that leaves one port takes the button of
+        // its menu away: the new block gets the focus.
+        await setting(page, '1/1/1')
+            .locator('[data-test="faceplate-cut"]')
+            .focus();
+        await page.keyboard.press('Enter');
+        await expect(
+            page.getByRole('menuitem', { name: '1/1/2', exact: true }),
+        ).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(
+            setting(page, '1/1/2').getByLabel('Rangées du bloc'),
+        ).toBeFocused();
+        await setting(page, '1/1/2')
+            .locator('[data-test="faceplate-join"]')
+            .click();
+        await expect(settings).toHaveCount(3);
         await expectPlace(preview(page, '1/0/24'), 1, 1);
         await expectPlace(preview(page, '1/0/13'), 2, 1);
 

@@ -179,12 +179,29 @@ const setRowCount = (block: LaidOutBlock, count: number): void =>
         numbering: count === 1 ? 'columns' : block.numbering,
     });
 
-// The new block takes the rows its number of ports calls for.
-const cutBefore = (block: LaidOutBlock, id: number): void => {
-    const next = new Map(settings.value);
+// The rows of a block take the focus, when what had it is gone: after the
+// window has noticed, and taken it.
+const focusOn = (index: number): void => {
+    void nextTick(() =>
+        setTimeout(() =>
+            document.getElementById(`${prefix}-rows-${index}`)?.focus(),
+        ),
+    );
+};
 
-    next.set(id, deducedRows(block.ports.length - block.ports.indexOf(id)));
+// The new block takes the rows its number of ports calls for.
+const cutBefore = (block: LaidOutBlock, index: number, id: number): void => {
+    const next = new Map(settings.value);
+    const left = block.ports.indexOf(id);
+
+    next.set(id, deducedRows(block.ports.length - left));
     change(next);
+
+    // A block of one port cannot be cut: its button goes, which had the
+    // focus.
+    if (left === 1) {
+        focusOn(index + 1);
+    }
 };
 
 const join = (block: LaidOutBlock, index: number): void => {
@@ -193,11 +210,8 @@ const join = (block: LaidOutBlock, index: number): void => {
     next.delete(block.ports[0]);
     change(next);
 
-    // Its line is gone, with the button that had the focus: the block it
-    // went into takes it.
-    void nextTick(() =>
-        document.getElementById(`${prefix}-rows-${index - 1}`)?.focus(),
-    );
+    // Its line is gone, with the button that had the focus.
+    focusOn(index - 1);
 };
 
 const errorOf = (index: number): string | undefined =>
@@ -377,7 +391,9 @@ const onOpenChange = (open: boolean): void => {
                                             v-for="id in block.ports.slice(1)"
                                             :key="id"
                                             class="font-mono text-sm"
-                                            @select="cutBefore(block, id)"
+                                            @select="
+                                                cutBefore(block, index, id)
+                                            "
                                             >{{ nameOf(id) }}</DropdownMenuItem
                                         >
                                     </DropdownMenuContent>

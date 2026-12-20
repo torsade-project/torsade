@@ -169,6 +169,8 @@ const elementOf = (id: number): HTMLElement | null =>
 
 const reach = (one: Placed | undefined): void => {
     if (one) {
+        // The keyboard speaks last: the tooltip leaves the pointer.
+        pointed.value = null;
         reached.value = one.cell.id;
         elementOf(one.cell.id)?.focus();
     }
@@ -249,14 +251,19 @@ const onKey = (event: KeyboardEvent, cell: FaceplateCell): void => {
 
 // --- Tooltip -----------------------------------------------------------------
 
-// It tells the port under the pointer; failing that, the one reached from
-// the keyboard or touched. Escape closes it, until another port is.
+// It tells the port of the last gesture: the one the pointer moved on, or the
+// one reached from the keyboard or touched. Escape closes it, until another
+// port is.
 const frame = ref<HTMLElement | null>(null);
 const tipBox = ref<HTMLElement | null>(null);
 const pointed = ref<number | null>(null);
 const focused = ref<number | null>(null);
 const tipAt = reactive<{ left: number; top: number }>({ left: 0, top: 0 });
 let touching = false;
+// Where the pointer was seen last, and the port it was on when Escape closed
+// its tooltip.
+let seen = { x: -1, y: -1 };
+let silenced: number | null = null;
 
 const told = computed<{ cell: FaceplateCell; port: Port } | null>(() => {
     const id = pointed.value ?? focused.value;
@@ -269,6 +276,35 @@ const told = computed<{ cell: FaceplateCell; port: Port } | null>(() => {
 const closeTip = (): void => {
     pointed.value = null;
     focused.value = null;
+};
+
+const point = (event: PointerEvent): void => {
+    const id = Number(
+        (event.target as Element)
+            .closest('[data-cell]')
+            ?.getAttribute('data-cell') ?? 0,
+    );
+
+    seen = { x: event.clientX, y: event.clientY };
+
+    // Between two ports, the one left is still told.
+    if (id !== 0 && id !== silenced) {
+        silenced = null;
+        pointed.value = id;
+    }
+};
+
+// A port that slides under a pointer that stays still, the faceplate being
+// scrolled from the keyboard, is not pointed at.
+const onPointerMove = (event: PointerEvent): void => {
+    if (event.clientX !== seen.x || event.clientY !== seen.y) {
+        point(event);
+    }
+};
+
+const onPointerLeave = (): void => {
+    pointed.value = null;
+    silenced = null;
 };
 
 const onFocus = (event: FocusEvent, cell: FaceplateCell): void => {
@@ -330,6 +366,7 @@ const onDocumentKeyDown = (event: KeyboardEvent): void => {
     touching = false;
 
     if (event.key === 'Escape') {
+        silenced = pointed.value;
         closeTip();
     }
 };
@@ -397,7 +434,9 @@ onBeforeUnmount(() => {
                     :aria-describedby="summaryId"
                     :aria-multiselectable="canEdit ? 'true' : undefined"
                     aria-readonly="true"
-                    @pointerleave="pointed = null"
+                    @pointerdown="point"
+                    @pointermove="onPointerMove"
+                    @pointerleave="onPointerLeave"
                 >
                     <div
                         v-for="block in faceplate.blocks"
@@ -441,7 +480,6 @@ onBeforeUnmount(() => {
                                 @keydown="onKey($event, cell)"
                                 @focus="onFocus($event, cell)"
                                 @blur="onBlur(cell)"
-                                @pointerenter="pointed = cell.id"
                             >
                                 <FaceplatePort
                                     :shape="portShape(block.connector)"
