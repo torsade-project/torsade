@@ -23,7 +23,7 @@ use App\Enums\FaceplateNumbering;
  * @phpstan-type Rows array{row_count: int, numbering: FaceplateNumbering}
  * @phpstan-type PlacedPort array{id: int, connector: string}
  * @phpstan-type Place array{row: int, column: int}
- * @phpstan-type Block array{ports: non-empty-list<int>, connector: string, row_count: int, numbering: FaceplateNumbering, columns: int, arranged: bool, cut: bool}
+ * @phpstan-type Block array{ports: list<int>, connector: string, row_count: int, numbering: FaceplateNumbering, columns: int, arranged: bool, cut: bool}
  * @phpstan-type Brace array{aggregate: int, from: int, to: int, line: int}
  */
 final class FaceplateLayout
@@ -62,39 +62,32 @@ final class FaceplateLayout
      */
     public static function blocks(array $ports, array $settings): array
     {
-        $runs = [];
-        $before = null;
+        $starts = [];
 
-        foreach ($ports as $port) {
-            $natural = $before !== $port['connector'];
+        foreach ($ports as $index => $port) {
+            $natural = $index === 0 || $ports[$index - 1]['connector'] !== $port['connector'];
 
             if ($natural || isset($settings[$port['id']])) {
-                $runs[] = ['ports' => [], 'connector' => $port['connector'], 'cut' => ! $natural];
+                $starts[] = ['at' => $index, 'cut' => ! $natural];
             }
-
-            $runs[count($runs) - 1]['ports'][] = $port['id'];
-            $before = $port['connector'];
         }
 
         $blocks = [];
 
-        foreach ($runs as $run) {
-            if ($run['ports'] === []) {
-                continue;
-            }
-
-            $setting = $settings[$run['ports'][0]] ?? null;
-            $count = count($run['ports']);
+        foreach ($starts as $index => $start) {
+            $count = ($starts[$index + 1]['at'] ?? count($ports)) - $start['at'];
+            $first = $ports[$start['at']];
+            $setting = $settings[$first['id']] ?? null;
             $rows = $setting ?? self::deduced($count);
 
             $blocks[] = [
-                'ports' => $run['ports'],
-                'connector' => $run['connector'],
+                'ports' => array_column(array_slice($ports, $start['at'], $count), 'id'),
+                'connector' => $first['connector'],
                 'row_count' => $rows['row_count'],
                 'numbering' => $rows['numbering'],
                 'columns' => (int) ceil($count / $rows['row_count']),
                 'arranged' => $setting !== null,
-                'cut' => $run['cut'],
+                'cut' => $start['cut'],
             ];
         }
 
@@ -152,33 +145,30 @@ final class FaceplateLayout
      */
     public static function braces(array $aggregates, array $places): array
     {
-        $runs = [];
+        $braces = [];
 
         foreach ($aggregates as $index => $aggregate) {
-            if ($aggregate === null) {
+            // Each run is read whole from its first port.
+            if ($aggregate === null || ($index > 0 && $aggregates[$index - 1] === $aggregate)) {
                 continue;
             }
 
-            if ($index === 0 || $aggregates[$index - 1] !== $aggregate) {
-                $runs[] = ['aggregate' => $aggregate, 'columns' => []];
+            $columns = [];
+
+            for ($port = $index; $port < count($aggregates) && $aggregates[$port] === $aggregate; $port++) {
+                $columns[] = $places[$port]['column'];
             }
 
-            $runs[count($runs) - 1]['columns'][$places[$index]['column']] = true;
-        }
-
-        $braces = [];
-
-        foreach ($runs as $run) {
-            $columns = array_keys($run['columns']);
+            $columns = array_values(array_unique($columns));
             sort($columns);
-            $from = null;
+            $from = $columns[0];
 
-            foreach ($columns as $index => $column) {
-                $from ??= $column;
+            foreach ($columns as $position => $column) {
+                $next = $columns[$position + 1] ?? null;
 
-                if (($columns[$index + 1] ?? null) !== $column + 1) {
-                    $braces[] = ['aggregate' => $run['aggregate'], 'from' => $from, 'to' => $column];
-                    $from = null;
+                if ($next !== $column + 1) {
+                    $braces[] = ['aggregate' => $aggregate, 'from' => $from, 'to' => $column];
+                    $from = $next ?? $from;
                 }
             }
         }

@@ -4,6 +4,7 @@
 
 namespace App\Services\Network;
 
+use App\Enums\PortConnector;
 use App\Enums\PortMode;
 use App\Enums\Status;
 use App\Models\Device;
@@ -99,7 +100,7 @@ final class Faceplates
 
             return [
                 'connector' => $block['connector'],
-                'connector_label' => __($ports[0]->connector->label()),
+                'connector_label' => __(PortConnector::from($block['connector'])->label()),
                 'row_count' => $block['row_count'],
                 'numbering' => $block['numbering']->value,
                 'columns' => $block['columns'],
@@ -133,7 +134,7 @@ final class Faceplates
             'enabled' => $port->enabled,
             'content' => self::contentOf($port),
             // Told when the link is not in use: planned, or retired.
-            'link_status' => $link === null || $link->status === Status::Active ? null : __($link->status->label(feminine: true)),
+            'link_status' => $link === null || $link->status === Status::Active ? null : (string) __($link->status->label(feminine: true)),
             'path' => self::pathOf($port, $map),
         ];
     }
@@ -164,7 +165,7 @@ final class Faceplates
 
         return match ($carrier->mode) {
             PortMode::Access => ($vlan = $carrier->untaggedVlan()) === null ? null : (string) $vlan->vid,
-            PortMode::Trunk => __('T (a trunk)'),
+            PortMode::Trunk => (string) __('T (a trunk)'),
             null => null,
         };
     }
