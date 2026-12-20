@@ -8,6 +8,7 @@ use App\Enums\ActivityEvent;
 use App\Enums\AggregateProtocol;
 use App\Enums\CableGrade;
 use App\Enums\DeviceType;
+use App\Enums\FaceplateNumbering;
 use App\Enums\GatewayPosition;
 use App\Enums\IpAssignment;
 use App\Enums\LinkMedium;
@@ -59,6 +60,17 @@ class EnumLabelsTest extends TestCase
                 ['value' => 'none', 'label' => 'Aucune passerelle'],
             ],
             GatewayPosition::options(),
+        );
+    }
+
+    public function test_the_two_rows_of_a_faceplate_are_numbered_by_columns_or_by_rows(): void
+    {
+        $this->assertSame(
+            [
+                ['value' => 'columns', 'label' => 'En colonnes : 1 en haut, 2 en dessous'],
+                ['value' => 'rows', 'label' => 'En rangées : la première moitié en haut'],
+            ],
+            FaceplateNumbering::options(),
         );
     }
 
