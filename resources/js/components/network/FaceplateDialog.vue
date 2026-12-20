@@ -278,8 +278,8 @@ const onOpenChange = (open: boolean): void => {
                 </div>
 
                 <!-- The settings scroll inside the window, its buttons stay
-                     in sight; on a screen that has the room, so does the
-                     drawing. -->
+                     in sight; on a screen that has the room, in height as in
+                     width, so does the drawing. -->
                 <div
                     class="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1"
                 >
@@ -371,7 +371,7 @@ const onOpenChange = (open: boolean): void => {
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent
                                         align="start"
-                                        class="max-h-72"
+                                        class="max-h-[min(18rem,var(--reka-dropdown-menu-content-available-height))]"
                                     >
                                         <DropdownMenuItem
                                             v-for="id in block.ports.slice(1)"
@@ -399,7 +399,7 @@ const onOpenChange = (open: boolean): void => {
                     </ol>
 
                     <div
-                        class="flex min-w-0 flex-col gap-2 bg-card pt-1 sm:sticky sm:bottom-0"
+                        class="flex min-w-0 flex-col gap-2 bg-card pt-1 [@media(min-width:40rem)_and_(min-height:35rem)]:sticky [@media(min-width:40rem)_and_(min-height:35rem)]:bottom-0"
                     >
                         <p
                             :id="`${prefix}-preview`"

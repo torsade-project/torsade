@@ -800,7 +800,7 @@ test.describe('arranging a faceplate', () => {
         await expectPlace(cell(page, '1/0/2'), 2, 1);
     });
 
-    test('a window opened on other ports is refused, and says to open it again', async ({
+    test('a window opened before the faceplate was arranged elsewhere is refused, and says to open it again', async ({
         page,
         logIn,
     }) => {
@@ -849,7 +849,7 @@ test.describe('arranging a faceplate', () => {
             setting(page, '2/1/1').locator('[data-test="faceplate-rows"]'),
         ).toHaveValue('2');
 
-        // The first member is as it was, and the second one is given back.
+        // The second member is given back to what its ports tell.
         await dialog(page).locator('[data-test="faceplate-reset"]').click();
         await page.locator('[data-test="confirm-button"]').click();
         await expect(dialog(page)).toHaveCount(0);
@@ -861,7 +861,7 @@ test.describe('arranging a faceplate', () => {
         await other.close();
     });
 
-    test('the window holds in the screen, its buttons in sight, and a reader is not offered it', async ({
+    test('the window holds in the screen, its settings in reach and its buttons in sight', async ({
         page,
         logIn,
     }) => {
@@ -869,7 +869,10 @@ test.describe('arranging a faceplate', () => {
 
         for (const viewport of [
             { width: 1280, height: 600 },
+            { width: 1280, height: 500 },
             { width: 360, height: 640 },
+            // A telephone held sideways.
+            { width: 844, height: 390 },
         ]) {
             await page.setViewportSize(viewport);
             await openDevice(page, 'sw-coeur-01');
@@ -905,6 +908,23 @@ test.describe('arranging a faceplate', () => {
                         document.documentElement.clientWidth,
                 ),
             ).toBe(false);
+
+            // Each setting can be reached: the drawing covers none. A list
+            // of ports holds in the screen down to its last one.
+            for (const first of ['1/0/1', '1/0/25', '1/0/41', '1/1/1']) {
+                await setting(page, first)
+                    .locator('[data-test="faceplate-rows"]')
+                    .click({ trial: true, timeout: 3_000 });
+                await setting(page, first)
+                    .locator('[data-test="faceplate-cut"]')
+                    .click();
+                await page.keyboard.press('End');
+                await expect(page.getByRole('menuitem').last()).toBeInViewport({
+                    ratio: 1,
+                });
+                await page.keyboard.press('Escape');
+                await expect(page.getByRole('menuitem')).toHaveCount(0);
+            }
 
             // Nothing is saved.
             await page.keyboard.press('Escape');
