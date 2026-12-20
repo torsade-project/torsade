@@ -8,6 +8,7 @@ use App\Contracts\Auditable;
 use App\Enums\MemberRole;
 use Database\Factories\DeviceMemberFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -32,6 +33,7 @@ use Illuminate\Support\Carbon;
  * @property-read Device $device
  * @property-read DeviceTemplate|null $template
  * @property-read Room|null $room
+ * @property-read Collection<int, FaceplateBlock> $faceplateBlocks
  */
 #[Fillable(['device_id', 'position', 'role', 'device_template_id', 'serial_number', 'room_id', 'description'])]
 class DeviceMember extends Model implements Auditable
@@ -102,6 +104,17 @@ class DeviceMember extends Model implements Auditable
     public function ports(): HasMany
     {
         return $this->hasMany(Port::class)->orderBy('position')->orderBy('id');
+    }
+
+    /**
+     * The settings of its faceplate: the blocks that differ from what its
+     * ports tell. None for most members.
+     *
+     * @return HasMany<FaceplateBlock, $this>
+     */
+    public function faceplateBlocks(): HasMany
+    {
+        return $this->hasMany(FaceplateBlock::class);
     }
 
     /**

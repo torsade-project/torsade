@@ -1298,6 +1298,7 @@
     "Switch, 48 PoE+ ports and 4 SFP+": "Switch 48 ports PoE+ et 4 SFP+",
     "Switch, 8 ports": "Switch 8 ports",
     "System": "Système",
+    "T (a trunk)": "T",
     "Tagged": "Étiqueté",
     "tagged on :count port|tagged on :count ports": "étiqueté sur :count port|étiqueté sur :count ports",
     "Tagged VLANs": "VLAN étiquetés",
