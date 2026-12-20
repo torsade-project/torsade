@@ -5,8 +5,9 @@
 // cannot route links between positions it is given, so the links are drawn
 // here, in simple right angles from one port to the other, each port on the
 // side of its node that faces the other end; a line to a device cabled by
-// its address ends on the middle of that side. The frames of the places
-// are the rectangles around the nodes they hold.
+// its address ends on the middle of that side, and a cord between two ports
+// of one panel goes around it. The frames of the places are the rectangles
+// around the nodes they hold.
 import type { ElkPoint } from 'elkjs/lib/elk-api';
 import { deviceShape, halfway, lineLabel, SIZES } from '@/lib/diagram';
 import type {
@@ -158,6 +159,52 @@ export const route = (
     return tidy([from, out, ...across, into, to]);
 };
 
+// From one port of a node to another port of the same node, around it: never
+// across what it shows.
+export const routeAround = (
+    box: Box,
+    from: ElkPoint,
+    fromSide: Side,
+    to: ElkPoint,
+    toSide: Side,
+): ElkPoint[] => {
+    if (fromSide === toSide) {
+        return route(from, fromSide, to, toSide);
+    }
+
+    const out = {
+        x: from.x + NORMALS[fromSide].x * MANUAL.stub,
+        y: from.y + NORMALS[fromSide].y * MANUAL.stub,
+    };
+    const into = {
+        x: to.x + NORMALS[toSide].x * MANUAL.stub,
+        y: to.y + NORMALS[toSide].y * MANUAL.stub,
+    };
+    let around: ElkPoint[];
+
+    if (vertical(fromSide) && vertical(toSide)) {
+        const beside = box.x + box.width + MANUAL.stub;
+
+        around = [
+            { x: beside, y: out.y },
+            { x: beside, y: into.y },
+        ];
+    } else if (!vertical(fromSide) && !vertical(toSide)) {
+        const under = box.y + box.height + MANUAL.stub;
+
+        around = [
+            { x: out.x, y: under },
+            { x: into.x, y: under },
+        ];
+    } else if (vertical(fromSide)) {
+        around = [{ x: into.x, y: out.y }];
+    } else {
+        around = [{ x: out.x, y: into.y }];
+    }
+
+    return tidy([from, out, ...around, into, to]);
+};
+
 export const union = (boxes: Box[]): Box | null => {
     if (boxes.length === 0) {
         return null;
@@ -270,7 +317,14 @@ export const manualLayout = (
     // Each end of each link, on the side of its node that faces the other
     // end; an end without a port is the edge of a device cabled by its
     // address, which the line reaches in the middle of that side.
-    type End = { node: string; port: string; side: Side; towards: ElkPoint };
+    type End = {
+        node: string;
+        port: string;
+        side: Side;
+        towards: ElkPoint;
+        // Whether the other end is on the same node.
+        around: boolean;
+    };
 
     const ends: End[] = [];
     const edgeOf = (key: string, line: string): string => `${key}@${line}`;
@@ -289,12 +343,14 @@ export const manualLayout = (
                 port: link.source_port ?? edgeOf(link.source, link.key),
                 side: facing(source, centre(target)),
                 towards: centre(target),
+                around: link.source === link.target,
             },
             {
                 node: link.target,
                 port: link.target_port ?? edgeOf(link.target, link.key),
                 side: facing(target, centre(source)),
                 towards: centre(source),
+                around: link.source === link.target,
             },
         );
     }
@@ -323,9 +379,13 @@ export const manualLayout = (
                 continue;
             }
 
-            const all = ends.filter(
+            // A cord towards another port of the same panel faces nothing:
+            // what is at the back of the port tells its side.
+            const every = ends.filter(
                 (one) => one.node === key && one.port === end.port,
             );
+            const away = every.filter((one) => !one.around);
+            const all = away.length > 0 ? away : every;
             const towards = {
                 x:
                     all.reduce((sum, one) => sum + one.towards.x, 0) /
@@ -456,7 +516,16 @@ export const manualLayout = (
             return [];
         }
 
-        const points = route(from.point, from.side, to.point, to.side);
+        const points =
+            link.source === link.target
+                ? routeAround(
+                      boxes.get(link.source) as Box,
+                      from.point,
+                      from.side,
+                      to.point,
+                      to.side,
+                  )
+                : route(from.point, from.side, to.point, to.side);
         const middle = halfway(points);
         const size = linkLabels.get(link.key) ?? null;
         // The warning of a deviation sits halfway: the name of the link

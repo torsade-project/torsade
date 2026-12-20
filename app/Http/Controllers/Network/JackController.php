@@ -87,7 +87,7 @@ class JackController extends Controller
         $map = $paths->of($site === null ? null : [$site]);
 
         $lines = array_values(array_filter(
-            $jacks->map(fn (Jack $jack): array => NetworkPresenter::jackLine($jack, [...$cabling->ofJack($jack), ...$map->ofJack($jack)]))->all(),
+            $jacks->map(fn (Jack $jack): array => NetworkPresenter::jackLine($jack, [...$cabling->ofJack($jack, $map), ...$map->ofJack($jack)], $map))->all(),
             fn (array $line): bool => ! $differing || $line['deviations'] !== [],
         ));
 
@@ -307,8 +307,10 @@ class JackController extends Controller
      *
      * @return list<array{floor: int, place: string, jacks: list<array{id: int, label: string, location: string|null, path: array<string, mixed>}>}>
      */
-    public static function pluggableJacks(int $siteId): array
+    public static function pluggableJacks(int $siteId, CabledPaths $paths): array
     {
+        $map = $paths->of([$siteId]);
+
         $jacks = Jack::query()
             ->where('status', '!=', Status::Retired->value)
             ->doesntHave('cord')
@@ -329,7 +331,7 @@ class JackController extends Controller
                 'id' => $jack->id,
                 'label' => $jack->label,
                 'location' => $jack->location,
-                'path' => NetworkPresenter::jackPath($jack),
+                'path' => NetworkPresenter::jackPath($jack, $map),
             ];
         }
 
@@ -374,7 +376,7 @@ class JackController extends Controller
 
     /**
      * The patch panels of a site, by name, each with where it is and its
-     * ports that have no jack: what a jack of the site can be cabled to.
+     * ports free at their back: what a jack of the site can be cabled to.
      *
      * @return list<array{id: int, name: string, place: string, port_count: int, free: list<array{id: int, number: int}>}>
      */
@@ -383,7 +385,7 @@ class JackController extends Controller
         return array_values(
             PatchPanel::query()
                 ->whereHas('room.floor.building', fn (Builder $query) => $query->where('site_id', $siteId))
-                ->with(['room.floor.building', 'ports' => fn ($query) => $query->doesntHave('jack')])
+                ->with(['room.floor.building', 'ports' => fn ($query) => $query->freeAtTheBack()])
                 ->get()
                 ->sortBy(fn (PatchPanel $panel): string => $panel->name, SORT_NATURAL | SORT_FLAG_CASE)
                 ->map(fn (PatchPanel $panel): array => [

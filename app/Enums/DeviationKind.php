@@ -71,7 +71,16 @@ enum DeviationKind: string
     /** A cord between a panel and a device kept in two different rooms. */
     case CordAcrossRooms = 'cord_across_rooms';
 
-    /** Two ports cabled to each other through a jack, neither of them linked. */
+    /** A trunk whose cable is not what the connector of one of its panels takes. */
+    case TrunkConnector = 'trunk_connector';
+
+    /** A cord between two panels kept in two different rooms. */
+    case PanelCordAcrossRooms = 'panel_cord_across_rooms';
+
+    /** A cord between a panel that takes copper and one that takes fibres. */
+    case PanelCordConnectors = 'panel_cord_connectors';
+
+    /** Ports of two devices cabled to each other, neither of them linked. */
     case CablingWithoutLink = 'cabling_without_link';
 
     /** A link one of whose ends is cabled to another port than its own. */
@@ -82,6 +91,18 @@ enum DeviationKind: string
 
     /** A linked port patched to a jack where nothing is plugged. */
     case LinkedWithoutPlug = 'linked_without_plug';
+
+    /** A linked port whose cabling stops at a port of a panel without a cord. */
+    case LinkedWithoutPatch = 'linked_without_patch';
+
+    /** Trunks and cords between panels that form a ring. */
+    case CablingLoop = 'cabling_loop';
+
+    /** Two ports of one member of a device cabled to each other. */
+    case MemberLoop = 'member_loop';
+
+    /** A link whose path goes through a trunk of another medium. */
+    case LinkMediumOfTrunk = 'link_medium_of_trunk';
 
     /** An active address plugged into a jack that is not patched. */
     case AddressOnUnpatchedJack = 'address_on_unpatched_jack';

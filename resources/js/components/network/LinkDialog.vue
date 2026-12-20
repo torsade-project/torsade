@@ -4,6 +4,7 @@ import { router, useForm } from '@inertiajs/vue3';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
+import MediumFields from '@/components/network/MediumFields.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,6 +24,7 @@ import { store } from '@/routes/links';
 import type {
     LinkableDevices,
     LinkDraft,
+    MediumOption,
     OppositePorts,
     Option,
     Port,
@@ -40,7 +42,7 @@ const props = defineProps<{
     device: { id: number; name: string };
     // The ports to link, in the order of the device.
     ports: Port[];
-    media: Option[];
+    media: MediumOption[];
     statuses: Option[];
     // What the server found for what was typed, and the free ports of the
     // device chosen. Both are only worked out when this window asks.
@@ -62,6 +64,7 @@ const form = useForm<{
     opposite_device_id: number | null;
     opposite_port_ids: number[];
     medium: string;
+    grade: string;
     status: string;
     description: string;
 }>({
@@ -69,6 +72,7 @@ const form = useForm<{
     opposite_device_id: null,
     opposite_port_ids: [],
     medium: '',
+    grade: '',
     status: 'active',
     description: '',
 });
@@ -142,6 +146,7 @@ watch(
         form.opposite_device_id = null;
         form.opposite_port_ids = [];
         form.medium = '';
+        form.grade = '';
         form.status = 'active';
         form.description = '';
         opposite.value = null;
@@ -569,27 +574,13 @@ const onOpenChange = (open: boolean): void => {
                 </template>
 
                 <div class="grid gap-x-4 gap-y-5 sm:grid-cols-2">
-                    <div class="grid content-start gap-2">
-                        <Label for="link-medium">{{ $t('Medium') }}</Label>
-                        <NativeSelect
-                            id="link-medium"
-                            v-model="form.medium"
-                            name="medium"
-                            :aria-invalid="
-                                form.errors.medium ? 'true' : undefined
-                            "
-                        >
-                            <option value="">{{ $t('Not specified') }}</option>
-                            <option
-                                v-for="option in media"
-                                :key="option.value"
-                                :value="option.value"
-                            >
-                                {{ option.label }}
-                            </option>
-                        </NativeSelect>
-                        <InputError :message="form.errors.medium" />
-                    </div>
+                    <MediumFields
+                        id="link"
+                        v-model:medium="form.medium"
+                        v-model:grade="form.grade"
+                        :media="media"
+                        :errors="form.errors"
+                    />
                     <div class="grid content-start gap-2">
                         <Label for="link-status">{{ $t('Status') }}</Label>
                         <NativeSelect

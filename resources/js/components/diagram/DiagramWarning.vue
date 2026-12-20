@@ -73,7 +73,7 @@ const reasons = (): string =>
             <circle
                 :cx="x"
                 :cy="y"
-                r="11"
+                :r="SIZES.warningRadius"
                 class="fill-card stroke-pair-orange"
                 stroke-width="1.5"
             />

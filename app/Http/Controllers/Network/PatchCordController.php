@@ -27,7 +27,8 @@ class PatchCordController extends Controller
 {
     /**
      * Ports of a panel patched to as many ports of a device: all of them,
-     * or none.
+     * or none. Asked from the page of the panel, or from a deviation told
+     * elsewhere: the answer goes back to where it was asked.
      */
     public function store(PatchCordRequest $request, PatchPanel $patchPanel, PatchCords $cords): RedirectResponse
     {
@@ -42,7 +43,7 @@ class PatchCordController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice(':count port patched.|:count ports patched.', $created)]);
 
-        return to_route('patch-panels.show', $patchPanel);
+        return back(fallback: route('patch-panels.show', $patchPanel));
     }
 
     /**

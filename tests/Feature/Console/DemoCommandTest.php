@@ -37,6 +37,8 @@ use App\Models\PortVlan;
 use App\Models\Room;
 use App\Models\Site;
 use App\Models\Subnet;
+use App\Models\Trunk;
+use App\Models\TrunkLink;
 use App\Models\User;
 use App\Models\Vlan;
 use App\Services\Network\CabledPaths;
@@ -1007,10 +1009,10 @@ class DemoCommandTest extends TestCase
                 // two core switches to each other.
                 ['fw-siege › port2', 'sw-coeur-01 › 1/0/1', 'copper', 'active'],
                 ['fw-siege › port4', 'sw-coeur-02 › 1/0/1', 'copper', 'active'],
-                ['sw-coeur-01 › 1/1/4', 'sw-coeur-02 › 1/1/4', 'direct_attach', 'active'],
+                ['sw-coeur-01 › 1/1/4', 'sw-coeur-02 › 1/1/4', 'dac', 'active'],
                 // The stack, from each of its two members.
-                ['sw-serveurs › 1/1/1', 'sw-coeur-01 › 1/1/1', 'direct_attach', 'active'],
-                ['sw-serveurs › 2/1/1', 'sw-coeur-01 › 1/1/2', 'direct_attach', 'active'],
+                ['sw-serveurs › 1/1/1', 'sw-coeur-01 › 1/1/1', 'dac', 'active'],
+                ['sw-serveurs › 2/1/1', 'sw-coeur-01 › 1/1/2', 'dac', 'active'],
                 // The uplinks of the floors, one of them planned.
                 ['sw-etage-1 › 1/1/1', 'sw-coeur-01 › 1/1/3', 'fiber_multimode', 'active'],
                 ['sw-etage-2 › 1/1/1', 'sw-coeur-02 › 1/1/1', 'fiber_multimode', 'active'],
@@ -1103,11 +1105,12 @@ class DemoCommandTest extends TestCase
         );
 
         // The cabling confirms the links of an access point and of the
-        // switch of the meeting room.
+        // switch of the meeting room, and the uplink of the first floor,
+        // through its trunk.
         $this->assertSame(
-            ['sw-etage-1 › 1/0/18' => 'PB-B 15 › B.15', 'sw-etage-1 › 1/0/21' => 'PB-B 13 › B.13'],
+            ['sw-etage-1 › 1/0/18' => 'PB-B 15 › B.15', 'sw-etage-1 › 1/0/21' => 'PB-B 13 › B.13', 'sw-etage-1 › 1/1/1' => 'PB-FO 1 › R-01 › PB-FO-1 1'],
             collect($cabling->paths())
-                ->mapWithKeys(fn (array $path, int $id): array => [Links::named($links->firstOrFail('id', $id)->portAt(1)) => $path['panel_port']['name'].' › '.$path['jack']['label']])
+                ->mapWithKeys(fn (array $path, int $id): array => [Links::named($links->firstOrFail('id', $id)->portAt(1)) => implode(' › ', array_column($path['steps'], 'name'))])
                 ->sortKeys()
                 ->all(),
         );
@@ -1393,14 +1396,14 @@ class DemoCommandTest extends TestCase
 
         $this->assertSame(0, $exitCode);
 
-        foreach (['Panneaux de brassage', 'Prises', 'Cordons de brassage', 'Cordons de prise'] as $line) {
+        foreach (['Panneaux de brassage', 'Rocades', 'Prises', 'Cordons de brassage', 'Cordons de prise'] as $line) {
             $this->assertStringContainsString($line, $output);
         }
 
-        $this->assertSame(5, PatchPanel::query()->count());
-        $this->assertSame(108, PatchPanelPort::query()->count());
+        $this->assertSame(6, PatchPanel::query()->count());
+        $this->assertSame(120, PatchPanelPort::query()->count());
         $this->assertSame(46, Jack::query()->count());
-        $this->assertSame(40, PatchCord::query()->count());
+        $this->assertSame(41, PatchCord::query()->count());
         $this->assertSame(5, JackCord::query()->count());
         $this->assertSame(26, IpAddress::query()->whereNotNull('jack_id')->count());
 
@@ -1440,9 +1443,10 @@ class DemoCommandTest extends TestCase
         $this->assertGreaterThan(0, PatchPanelPort::query()->whereDoesntHave('jack')->whereDoesntHave('cord')->count());
 
         // The cords go to the switches of the floors and of the workshop,
-        // and to the core switches for the risers.
+        // and to the core switches for the risers; the one of the first
+        // floor is patched at the other end of its trunk too.
         $this->assertSame(
-            ['sw-atelier-01' => 10, 'sw-coeur-01' => 1, 'sw-coeur-02' => 2, 'sw-etage-1' => 17, 'sw-etage-2' => 10],
+            ['sw-atelier-01' => 10, 'sw-coeur-01' => 1, 'sw-coeur-02' => 2, 'sw-etage-1' => 18, 'sw-etage-2' => 10],
             PatchCord::query()->with('port.device')->get()->countBy(fn (PatchCord $cord): string => $cord->port->device->name)->sortKeys()->all(),
         );
 
@@ -1455,6 +1459,43 @@ class DemoCommandTest extends TestCase
                 ->sortKeys()
                 ->all(),
         );
+    }
+
+    public function test_the_uplink_of_the_first_floor_goes_through_a_trunk_between_the_two_technical_rooms(): void
+    {
+        Artisan::call('torsade:demo');
+
+        $trunk = Trunk::query()->with(['panelA.room.floor', 'panelB.room.floor', 'links.ends.panelPort'])->sole();
+
+        // In multimode OM4 fibre, between two LC panels of the technical
+        // rooms of two floors.
+        $this->assertSame(['R-01', 'Fibre multimode OM4', Status::Active], [$trunk->name, $trunk->mediumLabel(), $trunk->status]);
+        $this->assertSame(
+            [['PB-FO', 'Rez-de-chaussée', 'lc'], ['PB-FO-1', '1er étage', 'lc']],
+            array_map(fn (PatchPanel $panel): array => [$panel->name, $panel->room->floor->name, $panel->connector->value], [$trunk->panelA, $trunk->panelB]),
+        );
+        $this->assertSame([[1, 1], [4, 4], [5, 5], [6, 6]], $trunk->links->map(fn (TrunkLink $link): array => [$link->portAt(1)->number, $link->portAt(2)->number])->sort()->values()->all());
+
+        // The uplink goes through it, of the same grade: its path is known
+        // from one switch to the other, and nothing differs.
+        $link = Link::query()->with('ends.port.device')->get()->firstOrFail(fn (Link $link): bool => Links::named($link->portAt(1)) === 'sw-etage-1 › 1/1/1');
+        $map = app(CabledPaths::class)->of();
+
+        $this->assertSame('Fibre multimode OM4', $link->mediumLabel());
+        $this->assertSame('PB-FO 1 › R-01 › PB-FO-1 1', $map->throughOf($link));
+        $this->assertSame([], $map->ofLink($link));
+        $this->assertSame([], $map->unpatched());
+        $this->assertSame([], app(CablingDeviations::class)->ofTrunk($trunk));
+
+        // The physical diagram of the head office draws it, from a panel to
+        // the other.
+        $diagram = app(PhysicalDiagram::class)->of(Site::query()->where('name', 'Siège')->sole());
+        $lines = array_values(array_filter($diagram['links'], fn (array $line): bool => isset($line['trunk'])));
+        $panels = array_column($diagram['panels'], 'name', 'key');
+
+        $this->assertCount(1, $lines);
+        $this->assertSame(['R-01', 'PB-FO', 'PB-FO-1', true, []], [$lines[0]['trunk']['name'] ?? null, $panels[$lines[0]['source']], $panels[$lines[0]['target']], $lines[0]['fibre'], $lines[0]['deviations']]);
+        $this->assertSame(['PB-B', 'PB-C', 'PB-FO', 'PB-FO-1'], array_column($diagram['panels'], 'name'));
     }
 
     public function test_the_deviations_of_the_cabling_are_there_on_purpose_and_each_one_is_explained(): void
@@ -1514,11 +1555,12 @@ class DemoCommandTest extends TestCase
         // cord, and each series of jacks once, on its floor.
         $count = fn (ActivityEvent $event): int => Activity::query()->where('event', $event->value)->count();
 
-        $this->assertSame(5, $count(ActivityEvent::PatchPanelCreated));
+        $this->assertSame(6, $count(ActivityEvent::PatchPanelCreated));
+        $this->assertSame([1, 2], [$count(ActivityEvent::TrunkCreated), $count(ActivityEvent::TrunkLinksAdded)]);
         $this->assertSame(6, $count(ActivityEvent::FloorJacksAdded));
         $this->assertSame(0, $count(ActivityEvent::JackCreated));
         $this->assertSame(4, $count(ActivityEvent::JackUpdated));
-        $this->assertSame(40, $count(ActivityEvent::PatchCordCreated));
+        $this->assertSame(41, $count(ActivityEvent::PatchCordCreated));
         $this->assertSame(5, $count(ActivityEvent::JackCordCreated));
         $this->assertSame(26, $count(ActivityEvent::IpAddressPlugged));
         $this->assertSame(0, $count(ActivityEvent::IpAddressUpdated));

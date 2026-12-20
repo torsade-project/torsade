@@ -4,6 +4,7 @@
 
 namespace Tests\Feature\Network;
 
+use App\Enums\LinkMedium;
 use App\Models\AddressBlock;
 use App\Models\AddressingRule;
 use App\Models\Building;
@@ -23,11 +24,15 @@ use App\Models\PortVlan;
 use App\Models\Room;
 use App\Models\Site;
 use App\Models\Subnet;
+use App\Models\TrunkLink;
+use App\Models\TrunkLinkEnd;
 use App\Models\User;
 use App\Models\Vlan;
 use Database\Factories\LinkFactory;
+use Database\Factories\PanelCordFactory;
 use Database\Factories\PatchCordFactory;
 use Database\Factories\PortFactory;
+use Database\Factories\TrunkFactory;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -959,6 +964,89 @@ class PageQueryCountTest extends NetworkTestCase
         $this->assertGreaterThan(10, $onAll['queries']);
         // The cabled paths of the site of the panel are read in one go too.
         $this->assertLessThan(65, $onAll['queries']);
+    }
+
+    public function test_the_pages_of_the_trunks_cost_the_same_whatever_their_number_and_the_one_of_their_links(): void
+    {
+        $reader = $this->reader();
+        $site = Site::factory()->create(['name' => 'Siège']);
+        $building = Building::factory()->create(['site_id' => $site->id, 'name' => 'Bâtiment principal']);
+        $floor = Floor::factory()->create(['building_id' => $building->id, 'level' => 0, 'name' => 'Rez-de-chaussée']);
+        $panels = [];
+        $ports = [];
+
+        foreach (['PB-A', 'PB-B', 'PB-C'] as $name) {
+            $room = Room::factory()->technical()->create(['floor_id' => $floor->id, 'name' => "Local {$name}"]);
+            $panels[$name] = PatchPanel::factory()->create(['room_id' => $room->id, 'name' => $name, 'port_count' => 48]);
+        }
+
+        foreach (['sw-a', 'sw-b'] as $name) {
+            $ports[$name] = PortFactory::series(DeviceMember::factory()->primary()->create(['device_id' => Device::factory()->create(['site_id' => $site->id, 'name' => $name])->id]), 48);
+        }
+
+        $trunk = TrunkFactory::between($panels['PB-A'], $panels['PB-B'], ['name' => 'R-01']);
+        $at = fn (string $panel, int $number): PatchPanelPort => PatchPanelPort::query()->where('patch_panel_id', $panels[$panel]->id)->where('number', $number)->sole();
+
+        // One link out of two goes from a switch to the other, linked in
+        // fibre while the trunk is in copper; the next one goes on to a third
+        // panel, where it stops.
+        $lay = function (int $first, int $last) use ($trunk, $ports, $at): void {
+            foreach (range($first, $last) as $number) {
+                $link = TrunkLink::query()->create(['trunk_id' => $trunk->id]);
+
+                foreach ([1 => 'PB-A', 2 => 'PB-B'] as $end => $panel) {
+                    TrunkLinkEnd::query()->create(['trunk_link_id' => $link->id, 'patch_panel_port_id' => $at($panel, $number)->id, 'end' => $end]);
+                }
+
+                PatchCordFactory::between($at('PB-A', $number), $ports['sw-a'][$number - 1]);
+
+                if ($number % 2 === 0) {
+                    PanelCordFactory::between($at('PB-B', $number), $at('PB-C', $number));
+
+                    continue;
+                }
+
+                PatchCordFactory::between($at('PB-B', $number), $ports['sw-b'][$number - 1]);
+                LinkFactory::between($ports['sw-a'][$number - 1], $ports['sw-b'][$number - 1], ['medium' => LinkMedium::FiberMultimode]);
+            }
+        };
+
+        $lay(1, 2);
+
+        $pages = fn (): array => [
+            'trunks.index' => $this->load($reader, 'trunks.index'),
+            'trunks.show' => $this->load($reader, 'trunks.show', ['trunk' => $trunk]),
+            'patch-panels.show' => $this->load($reader, 'patch-panels.show', ['patchPanel' => $panels['PB-B']]),
+        ];
+
+        $onFew = $pages();
+
+        // Then forty-eight links, and thirty more trunks on panels of their
+        // own.
+        $lay(3, 48);
+
+        foreach (range(1, 30) as $index) {
+            $pair = [];
+
+            foreach (['X', 'Y'] as $side) {
+                $pair[] = PatchPanel::factory()->create(['room_id' => $panels['PB-C']->room_id, 'name' => "PB-{$side}{$index}", 'port_count' => 2]);
+            }
+
+            TrunkFactory::between($pair[0], $pair[1], ['name' => sprintf('R-%03d', 100 + $index)], [1 => 1, 2 => 2]);
+        }
+
+        $onAll = $pages();
+
+        // The volume was really there.
+        $this->assertCount(31, $onAll['trunks.index']['props']['trunks']);
+        $this->assertCount(48, $onAll['trunks.show']['props']['links']);
+        $this->assertSame(24, count(array_filter($onAll['trunks.show']['props']['links'], fn (array $link): bool => $link['deviations'] !== [])));
+        $this->assertSame(24, count(array_filter($onAll['patch-panels.show']['props']['ports'], fn (array $port): bool => isset($port['panel_cord']))));
+
+        foreach ($onAll as $route => $page) {
+            $this->assertSame($onFew[$route]['queries'], $page['queries'], $route);
+            $this->assertLessThan(65, $page['queries'], $route);
+        }
     }
 
     public function test_the_table_of_the_catalogue_costs_the_same_whatever_the_catalogue_holds(): void

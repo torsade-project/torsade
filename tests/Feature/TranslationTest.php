@@ -187,6 +187,8 @@ class TranslationTest extends TestCase
                         'RJ45', 'SFP', 'SFP+', 'SFP28', 'QSFP+', 'QSFP28',
                         '100 Mbit/s', '1 Gbit/s', '5 Gbit/s', '10 Gbit/s', '25 Gbit/s', '40 Gbit/s', '100 Gbit/s',
                         '802.3af', '802.3at', '802.3bt Type 3', '802.3bt Type 4',
+                        'Cat. 5e', 'Cat. 6', 'Cat. 6A', 'Cat. 7', 'Cat. 7A', 'Cat. 8',
+                        'OM1', 'OM2', 'OM3', 'OM4', 'OM5', 'OS1', 'OS1a', 'OS2',
                         'LACP', 'Trunk', 'PoE', 'Port', 'Ports', ':count port|:count ports', 'Mode', 'Port :name',
                     ],
                     "[{$key}] is not translated.",

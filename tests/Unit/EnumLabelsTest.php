@@ -6,11 +6,13 @@ namespace Tests\Unit;
 
 use App\Enums\ActivityEvent;
 use App\Enums\AggregateProtocol;
+use App\Enums\CableGrade;
 use App\Enums\DeviceType;
 use App\Enums\GatewayPosition;
 use App\Enums\IpAssignment;
 use App\Enums\LinkMedium;
 use App\Enums\MemberRole;
+use App\Enums\PanelConnector;
 use App\Enums\PoeType;
 use App\Enums\PortConnector;
 use App\Enums\PortMode;
@@ -94,7 +96,7 @@ class EnumLabelsTest extends TestCase
         );
     }
 
-    public function test_only_the_events_about_addresses_ranges_links_and_jacks_concern_a_feminine_object(): void
+    public function test_only_the_events_about_addresses_ranges_links_jacks_and_trunks_concern_a_feminine_object(): void
     {
         $feminine = array_values(array_map(
             fn (ActivityEvent $event): string => $event->value,
@@ -111,6 +113,7 @@ class EnumLabelsTest extends TestCase
                 'ip_address.plugged', 'ip_address.unplugged',
                 'link.created', 'link.updated', 'link.deleted',
                 'jack.created', 'jack.updated', 'jack.deleted',
+                'trunk.created', 'trunk.updated', 'trunk.deleted', 'trunk.links_added', 'trunk.links_removed',
             ],
             $feminine,
         );
@@ -123,10 +126,38 @@ class EnumLabelsTest extends TestCase
                 ['value' => 'copper', 'label' => 'Cuivre'],
                 ['value' => 'fiber_multimode', 'label' => 'Fibre multimode'],
                 ['value' => 'fiber_singlemode', 'label' => 'Fibre monomode'],
-                ['value' => 'direct_attach', 'label' => 'Câble direct'],
+                ['value' => 'dac', 'label' => 'DAC (câble direct cuivre)'],
+                ['value' => 'aoc', 'label' => 'AOC (câble optique actif)'],
                 ['value' => 'other', 'label' => 'Autre'],
             ],
             LinkMedium::options(),
+        );
+
+        // With its grade, and as the activity log of a former version holds
+        // it: a value that nothing writes any more.
+        $this->assertSame('Fibre monomode OS2', LinkMedium::FiberSinglemode->described(CableGrade::Os2));
+        $this->assertSame('Cuivre', LinkMedium::Copper->described(null));
+        $this->assertSame('Câble direct', __((string) LinkMedium::labelOfLogged('direct_attach')));
+        $this->assertNull(LinkMedium::labelOfLogged('wifi'));
+    }
+
+    public function test_every_connector_of_a_panel_has_a_french_label_and_a_family(): void
+    {
+        $this->assertSame(
+            [
+                ['value' => 'rj45', 'label' => 'RJ45'],
+                ['value' => 'lc', 'label' => 'Fibre LC'],
+                ['value' => 'sc', 'label' => 'Fibre SC'],
+                ['value' => 'st', 'label' => 'Fibre ST'],
+                ['value' => 'mpo', 'label' => 'Fibre MPO'],
+                ['value' => 'other', 'label' => 'Autre'],
+            ],
+            PanelConnector::options(),
+        );
+
+        $this->assertSame(
+            ['rj45' => 'copper', 'lc' => 'fibre', 'sc' => 'fibre', 'st' => 'fibre', 'mpo' => 'fibre', 'other' => null],
+            array_map(fn (PanelConnector $connector): ?string => $connector->family()?->value, array_column(PanelConnector::cases(), null, 'value')),
         );
     }
 

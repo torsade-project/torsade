@@ -47,7 +47,7 @@ La liste des écarts et leurs raisons sont dans [les écarts](ecarts.md).
 
 ## Le câblage, déduit des cordons
 
-Torsade ne stocke que ce qui se pose : les prises, le capillaire de chaque prise vers son port de panneau, les cordons de brassage dans la baie et les cordons de prise dans les bureaux. Le chemin câblé entre deux ports s'en déduit à chaque affichage, comme un écart : un port brassé vers une prise sur laquelle un autre port est branché lui est câblé.
+Torsade ne stocke que ce qui se pose : les prises, le capillaire de chaque prise vers son port de panneau, les rocades entre deux panneaux, les cordons de brassage dans la baie, les cordons entre panneaux et les cordons de prise dans les bureaux. Le chemin câblé entre deux ports s'en déduit à chaque affichage, comme un écart : un port brassé vers une prise sur laquelle un autre port est branché lui est câblé, comme deux ports brassés chacun à un bout d'une rocade.
 
 Le chemin câblé confirme une liaison quand elle relie ces deux ports : il devient son chemin physique, affiché avec elle et dessiné sur le schéma physique. Sinon, il la contredit, ou il signale une liaison manquante. Rien n'est jamais déduit dans l'autre sens : Torsade ne crée pas de liaison à partir du câblage, il le propose. Voir [le câblage](cablage.md).
 
@@ -70,9 +70,9 @@ Une réservation DHCP, elle, peut se trouver dans une plage DHCP : c'est son usa
 
 ## Les statuts : prévu, actif, retiré
 
-Les objets du réseau portent un statut : **Prévu**, **Actif** ou **Retiré**. Pour les objets féminins (adresse, prise, liaison), l'interface écrit **Prévue**, **Active**, **Retirée**.
+Les objets du réseau portent un statut : **Prévu**, **Actif** ou **Retiré**. Pour les objets féminins (adresse, prise, liaison, rocade), l'interface écrit **Prévue**, **Active**, **Retirée**.
 
-Ont un statut : les sites, les blocs d'adressage, les VLAN, les sous-réseaux, les adresses IP, les équipements, les liaisons, les panneaux de brassage et les prises. Les bâtiments, étages et locaux n'en ont pas : ce sont des lieux, pas des objets du réseau.
+Ont un statut : les sites, les blocs d'adressage, les VLAN, les sous-réseaux, les adresses IP, les équipements, les liaisons, les panneaux de brassage, les rocades et les prises. Les bâtiments, étages et locaux n'en ont pas : ce sont des lieux, pas des objets du réseau.
 
 | Statut     | Usage                                                                                             |
 | ---------- | ------------------------------------------------------------------------------------------------- |
@@ -99,12 +99,13 @@ Pourquoi : rien ne disparaît sans que quelqu'un l'ait décidé. Supprimer un si
 Quelques objets partent toutefois avec l'objet qui les porte, parce qu'ils n'ont pas de sens seuls :
 
 - les plages d'un sous-réseau, DHCP, fixes ou réservées, supprimées avec lui (il ne doit plus contenir d'adresse) ;
-- les ports d'un panneau de brassage, supprimés avec lui (aucun ne doit avoir de prise ni de cordon) ;
+- les ports d'un panneau de brassage, supprimés avec lui (aucun ne doit avoir de prise ni de cordon, et aucune rocade ne doit aboutir au panneau) ;
+- les liens d'une rocade, supprimés avec elle ;
 - les membres, les ports et les agrégats d'un équipement, supprimés avec lui (aucune adresse ne doit lui être rattachée, aucun port ne doit être relié, brassé ou branché sur une prise) ;
 - les ports d'un membre, supprimés avec lui (aucun ne doit être relié, brassé ou branché) ;
 - les VLAN portés par un port, retirés avec lui.
 
-À l'inverse, supprimer une liaison laisse ses deux ports libres, supprimer une prise laisse son port de panneau libre, et supprimer un agrégat rend ses ports libres, sans mode ni VLAN.
+À l'inverse, supprimer une liaison laisse ses deux ports libres, supprimer une rocade laisse les ports de ses deux panneaux, supprimer une prise laisse son port de panneau libre, et supprimer un agrégat rend ses ports libres, sans mode ni VLAN.
 
 ## Le journal
 

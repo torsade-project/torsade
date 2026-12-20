@@ -1,4 +1,5 @@
 // torsade/tests/e2e/diagram-cabling.spec.ts
+import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './support/fixtures';
 
@@ -81,6 +82,109 @@ test('the panels a connection goes through are drawn with the ports used, the ja
     // A panel leads to its page.
     await panel(page, 'PB-B').click();
     await expect(page.getByRole('heading', { name: /PB-B/ })).toBeVisible();
+});
+
+test('the uplink of the first floor is drawn through its trunk, from one technical room to the other, and saved with it', async ({
+    page,
+    logIn,
+}) => {
+    await logIn('reader');
+    await openDiagram(page, 'Siège');
+
+    const trunk = diagram(page).locator('[data-trunk="R-01"]');
+
+    await expect(trunk).toHaveCount(1);
+    await expect(diagram(page).locator('[data-test="trunk-label"]')).toHaveText(
+        'R-01',
+    );
+    await expect(trunk.locator('title')).toContainText(
+        'Rocade R-01 — Fibre multimode OM4',
+    );
+
+    // From the switch of the core to the one of the floor, a line for each
+    // of its elements.
+    for (const [segment, between] of [
+        ['rack', 2],
+        ['trunk', 1],
+    ] as const) {
+        await expect(
+            diagram(page)
+                .locator(`[data-segment="${segment}"]`)
+                .filter({ hasText: 'par PB-FO 1 › R-01 › PB-FO-1 1' }),
+        ).toHaveCount(between);
+    }
+
+    // Its two panels, each with the only port used, in the frame of its
+    // room: one on each floor.
+    const inside = async (name: string): Promise<string[]> => {
+        const box = await panel(page, name).boundingBox();
+        const frames = await diagram(page).locator('[data-place]').all();
+        const around: string[] = [];
+
+        for (const frame of frames) {
+            const at = await frame.locator('rect').boundingBox();
+
+            if (
+                box !== null &&
+                at !== null &&
+                at.x <= box.x &&
+                at.y <= box.y &&
+                at.x + at.width >= box.x + box.width &&
+                at.y + at.height >= box.y + box.height
+            ) {
+                around.push(
+                    ((await frame.locator('text').textContent()) ?? '')
+                        .replace(/\s+/g, ' ')
+                        .trim(),
+                );
+            }
+        }
+
+        return around;
+    };
+
+    expect(await inside('PB-FO')).toEqual([
+        'Bâtiment principal',
+        'Rez-de-chaussée',
+        'Local technique Technique',
+    ]);
+    expect(await inside('PB-FO-1')).toEqual([
+        'Bâtiment principal',
+        '1er étage',
+        'Placard technique Technique',
+    ]);
+
+    // The name of the trunk takes no row of its own: the two floors stay
+    // side by side.
+    const top = async (name: string): Promise<number> =>
+        (
+            await diagram(page)
+                .locator('[data-place="floor"]')
+                .filter({ hasText: name })
+                .locator('rect')
+                .boundingBox()
+        )?.y ?? Number.NaN;
+
+    expect(await top('1er étage')).toBeCloseTo(await top('2e étage'), 0);
+
+    for (const name of ['PB-FO', 'PB-FO-1']) {
+        await expect(
+            panel(page, name).locator('[data-panel-port]'),
+        ).toHaveCount(1);
+    }
+
+    // The file saved has it, with its name and its two sides, the colours
+    // of the light theme written in it.
+    const downloading = page.waitForEvent('download');
+
+    await page.locator('[data-test="save-diagram"]').click();
+
+    const svg = readFileSync((await (await downloading).path()) ?? '', 'utf8');
+
+    expect(svg).toContain('>R-01<');
+    expect(svg).toMatch(/stroke-width="8px"/);
+    expect(svg).toMatch(/stroke-width="2\.5px"/);
+    expect(svg).not.toMatch(/var\(|class=/);
 });
 
 test('the end devices are hidden with their connections, counted on what they are joined to, and the choice is kept for every site', async ({

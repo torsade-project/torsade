@@ -5,6 +5,7 @@
 namespace Tests\Feature\Network;
 
 use App\Enums\ActivityEvent;
+use App\Enums\CableGrade;
 use App\Enums\DeviceType;
 use App\Enums\LinkMedium;
 use App\Enums\Status;
@@ -15,6 +16,8 @@ use App\Models\LinkEnd;
 use App\Models\Port;
 use App\Models\Site;
 use App\Models\User;
+use App\Services\Network\Links;
+use App\Support\Actor;
 use Database\Factories\LinkFactory;
 use Database\Factories\PortFactory;
 use Illuminate\Database\QueryException;
@@ -197,11 +200,118 @@ class LinkTest extends NetworkTestCase
         // At the limit, a link is accepted, with each medium.
         $this->link($near, $far, ['description' => str_repeat('b', 1000), 'medium' => 'other'])->assertSessionHasNoErrors();
 
-        foreach (['copper', 'fiber_multimode', 'fiber_singlemode', 'direct_attach'] as $index => $medium) {
+        foreach (['copper', 'fiber_multimode', 'fiber_singlemode', 'dac', 'aoc'] as $index => $medium) {
             $this->link([array_values($this->near)[$index + 1]], [$this->far['1/0/'.($index + 2)]], ['medium' => $medium])->assertSessionHasNoErrors();
         }
 
-        $this->assertSame(['other', 'copper', 'fiber_multimode', 'fiber_singlemode', 'direct_attach'], Link::query()->orderBy('id')->pluck('medium')->map(fn (LinkMedium $medium): string => $medium->value)->all());
+        $this->assertSame(['other', 'copper', 'fiber_multimode', 'fiber_singlemode', 'dac', 'aoc'], Link::query()->orderBy('id')->pluck('medium')->map(fn (LinkMedium $medium): string => $medium->value)->all());
+    }
+
+    // --- The grade of the medium ----------------------------------------------
+
+    public function test_a_link_takes_a_grade_of_its_medium_and_no_other(): void
+    {
+        $near = [$this->near['1/0/1']];
+        $far = [$this->far['1/0/1']];
+
+        $this->assertRefused($this->link($near, $far, ['medium' => 'copper', 'grade' => 'om4']), 'grade', "La catégorie OM4 n'est pas une catégorie du support Cuivre.");
+        $this->assertRefused($this->link($near, $far, ['medium' => 'fiber_multimode', 'grade' => 'os2']), 'grade', "La catégorie OS2 n'est pas une catégorie du support Fibre multimode.");
+        $this->assertRefused($this->link($near, $far, ['medium' => 'fiber_multimode', 'grade' => 'om9']), 'grade');
+
+        // A medium without grades, or none at all.
+        foreach (['dac', 'aoc', 'other', ''] as $medium) {
+            $this->assertRefused($this->link($near, $far, ['medium' => $medium, 'grade' => 'cat6a']), 'grade', "Ce support n'a pas de catégorie.");
+        }
+
+        $this->assertDatabaseCount('links', 0);
+
+        // Every grade with its own medium, and a medium without its grade.
+        foreach (CableGrade::cases() as $grade) {
+            $this->link($near, $far, ['medium' => $grade->medium()->value, 'grade' => $grade->value])->assertSessionHasNoErrors();
+
+            $link = Link::query()->sole();
+
+            $this->assertSame([$grade->medium(), $grade], [$link->medium, $link->grade]);
+
+            $link->delete();
+        }
+
+        $this->link($near, $far, ['medium' => 'copper', 'grade' => ''])->assertSessionHasNoErrors();
+
+        $this->assertNull(Link::query()->sole()->grade);
+    }
+
+    public function test_changing_the_medium_of_a_link_erases_a_grade_that_no_longer_goes_with_it(): void
+    {
+        $link = LinkFactory::between($this->near['1/0/1'], $this->far['1/0/1'], ['medium' => LinkMedium::FiberMultimode, 'grade' => CableGrade::Om4]);
+        $update = fn (array $values) => $this->actingAs($this->editor)->put(route('links.update', $link), ['status' => 'active', ...$values]);
+
+        // Not sent, the grade of the same medium is kept.
+        $update(['medium' => 'fiber_multimode', 'description' => 'Tiroir 2'])->assertSessionHasNoErrors();
+
+        $this->assertSame(CableGrade::Om4, $link->refresh()->grade);
+
+        // Sent with another medium, it is refused; not sent, it is erased in
+        // the same change, which the log tells.
+        $this->assertRefused($update(['medium' => 'fiber_singlemode', 'grade' => 'om4']), 'grade');
+        $this->assertSame(LinkMedium::FiberMultimode, $link->refresh()->medium);
+
+        $update(['medium' => 'dac', 'description' => 'Tiroir 2'])->assertSessionHasNoErrors();
+
+        $this->assertSame([LinkMedium::Dac, null], [$link->refresh()->medium, $link->grade]);
+        $this->assertSame(
+            ['old' => ['medium' => 'fiber_multimode', 'grade' => 'om4'], 'attributes' => ['medium' => 'dac', 'grade' => null]],
+            $this->lastEntry(ActivityEvent::LinkUpdated)->attribute_changes?->toArray(),
+        );
+
+        $this->actingAs($this->admin())
+            ->get(route('activity-log.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('entries.data.0.changes', [
+                ['field' => 'Support', 'old' => 'Fibre multimode', 'new' => 'DAC (câble direct cuivre)'],
+                ['field' => 'Catégorie', 'old' => 'OM4', 'new' => '—'],
+            ]));
+    }
+
+    public function test_the_medium_and_the_grade_of_a_link_are_those_of_one_person_never_a_mix(): void
+    {
+        $link = LinkFactory::between($this->near['1/0/1'], $this->far['1/0/1'], ['medium' => LinkMedium::FiberMultimode, 'grade' => CableGrade::Om4]);
+
+        // Read by an editor, then changed by another one before the first
+        // one's change is written.
+        $read = Link::query()->findOrFail($link->id);
+        Link::query()->whereKey($link->id)->update(['medium' => 'copper', 'grade' => null]);
+
+        app(Links::class)->update($read, ['medium' => 'fiber_multimode', 'grade' => 'om3', 'status' => 'active'], Actor::console());
+
+        $this->assertSame([LinkMedium::FiberMultimode, CableGrade::Om3], [$link->refresh()->medium, $link->grade]);
+        $this->assertSame(
+            ['old' => ['medium' => 'copper', 'grade' => null], 'attributes' => ['medium' => 'fiber_multimode', 'grade' => 'om3']],
+            $this->lastEntry(ActivityEvent::LinkUpdated)->attribute_changes?->toArray(),
+        );
+    }
+
+    public function test_the_pages_name_the_medium_with_its_grade_and_offer_the_grades_of_each_medium(): void
+    {
+        LinkFactory::between($this->near['1/0/1'], $this->far['1/0/1'], ['medium' => LinkMedium::FiberMultimode, 'grade' => CableGrade::Om4]);
+
+        foreach ([[route('links.index'), 'media'], [route('devices.show', $this->stack), 'linkMedia']] as [$url, $media]) {
+            $this->actingAs($this->reader())
+                ->get($url)
+                ->assertInertia(function (Assert $page) use ($media): void {
+                    $page->where('links.0.links.0.medium', 'fiber_multimode')
+                        ->where('links.0.links.0.grade', 'om4')
+                        ->where('links.0.links.0.medium_label', 'Fibre multimode OM4');
+
+                    $grades = array_map(fn (array $one): array => array_column($one['grades'], 'label'), array_column($page->toArray()['props'][$media], null, 'value'));
+
+                    $this->assertSame([
+                        'copper' => ['Cat. 5e', 'Cat. 6', 'Cat. 6A', 'Cat. 7', 'Cat. 7A', 'Cat. 8'],
+                        'fiber_multimode' => ['OM1', 'OM2', 'OM3', 'OM4', 'OM5'],
+                        'fiber_singlemode' => ['OS1', 'OS1a', 'OS2'],
+                        'dac' => [], 'aoc' => [], 'other' => [],
+                    ], $grades);
+                });
+        }
     }
 
     // --- Series ---------------------------------------------------------------
@@ -213,7 +323,7 @@ class LinkTest extends NetworkTestCase
         $this->link(
             [$this->near['2/0/1'], $this->near['1/0/4'], $this->near['1/0/2']],
             [$this->far['1/0/6'], $this->far['1/0/1'], $this->far['1/0/5']],
-            ['medium' => 'direct_attach', 'description' => 'Vers le cœur'],
+            ['medium' => 'dac', 'description' => 'Vers le cœur'],
         )
             ->assertRedirect(route('devices.show', $this->stack))
             ->assertSessionHasNoErrors()
@@ -227,7 +337,7 @@ class LinkTest extends NetworkTestCase
         // Every link of the series is given the same medium, status and
         // description.
         $this->assertSame(
-            [['direct_attach', 'active', 'Vers le cœur']],
+            [['dac', 'active', 'Vers le cœur']],
             Link::query()->get()->map(fn (Link $link): array => [$link->medium?->value, $link->status->value, $link->description])->unique()->values()->all(),
         );
 
@@ -717,7 +827,7 @@ class LinkTest extends NetworkTestCase
         $this->assertSame($label, $created->getProperty('label'));
         $this->assertTrue($created->subject_id === $link->id && $created->causer_id === $this->editor->id);
         $this->assertSame(
-            ['end_1' => 'sw-serveurs (Siège) › 1/0/1', 'end_2' => 'sw-coeur-01 (Siège) › 1/0/3', 'medium' => 'copper', 'status' => 'active', 'description' => 'Cordon bleu'],
+            ['end_1' => 'sw-serveurs (Siège) › 1/0/1', 'end_2' => 'sw-coeur-01 (Siège) › 1/0/3', 'medium' => 'copper', 'grade' => null, 'status' => 'active', 'description' => 'Cordon bleu'],
             ($created->attribute_changes?->toArray() ?? [])['attributes'],
         );
 
@@ -741,7 +851,7 @@ class LinkTest extends NetworkTestCase
 
         $this->assertSame($label, $deleted->getProperty('label'));
         $this->assertSame(
-            ['end_1' => 'sw-serveurs (Siège) › 1/0/1', 'end_2' => 'sw-coeur-01 (Siège) › 1/0/3', 'medium' => 'copper', 'status' => 'retired', 'description' => 'Cordon bleu'],
+            ['end_1' => 'sw-serveurs (Siège) › 1/0/1', 'end_2' => 'sw-coeur-01 (Siège) › 1/0/3', 'medium' => 'copper', 'grade' => null, 'status' => 'retired', 'description' => 'Cordon bleu'],
             ($deleted->attribute_changes?->toArray() ?? [])['old'],
         );
 

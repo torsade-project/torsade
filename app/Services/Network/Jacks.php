@@ -10,9 +10,11 @@ use App\Models\Jack;
 use App\Models\PatchPanel;
 use App\Models\PatchPanelPort;
 use App\Services\Network\Concerns\PhrasesMessages;
+use App\Services\Network\Concerns\RetriesCrossedWrites;
 use App\Services\Network\Concerns\TranslatesUniqueViolations;
 use App\Support\Actor;
 use App\Support\JackLabels;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -22,8 +24,10 @@ use Illuminate\Validation\ValidationException;
  * change is written to the activity log.
  *
  * A jack is on a floor, with a label unique within the floor. Its horizontal
- * cable ends on a port of a patch panel of the same site, which has one
- * jack at most. Jacks created as a series are told in one entry, on their
+ * cable ends on a port of a patch panel of the same site, whose back takes
+ * one cable: neither a second jack nor the link of a trunk. What is there is
+ * read again once the row of the port is locked; a write the database gives
+ * up for a crossing one is replayed. Jacks created as a series are told in one entry, on their
  * floor, each with its label and its port of a panel.
  *
  * @phpstan-type JackData array{label: string, location?: string|null, patch_panel_port_id?: int|null, status: string, description?: string|null}
@@ -32,6 +36,7 @@ use Illuminate\Validation\ValidationException;
 final class Jacks
 {
     use PhrasesMessages;
+    use RetriesCrossedWrites;
     use TranslatesUniqueViolations;
 
     /**
@@ -43,6 +48,7 @@ final class Jacks
     public function __construct(
         private readonly ChangeLog $log,
         private readonly JackCords $cords,
+        private readonly PanelPortCables $cables,
     ) {}
 
     /**
@@ -54,7 +60,7 @@ final class Jacks
      */
     public function create(Floor $floor, array $data, Actor $actor): Jack
     {
-        return DB::transaction(function () use ($floor, $data, $actor): Jack {
+        return $this->replayingCrossedWrites(function () use ($floor, $data, $actor): Jack {
             $floor->loadMissing('building.site');
 
             $jack = new Jack;
@@ -65,7 +71,7 @@ final class Jacks
             $this->log->created(ActivityEvent::JackCreated, $jack, $actor);
 
             return $jack;
-        });
+        }, 'patch_panel_port_id');
     }
 
     /**
@@ -78,7 +84,7 @@ final class Jacks
      */
     public function update(Jack $jack, array $data, Actor $actor): void
     {
-        DB::transaction(function () use ($jack, $data, $actor): void {
+        $this->replayingCrossedWrites(function () use ($jack, $data, $actor): void {
             $jack = Jack::query()->with(['floor.building.site', 'panelPort.panel.room.floor.building'])->whereKey($jack->getKey())->lockForUpdate()->firstOrFail();
 
             $before = $jack->auditValues();
@@ -86,7 +92,7 @@ final class Jacks
             $this->write($jack, $data);
 
             $this->log->updated(ActivityEvent::JackUpdated, $jack, $before, $actor);
-        });
+        }, 'patch_panel_port_id');
     }
 
     /**
@@ -131,7 +137,7 @@ final class Jacks
      */
     public function createSeries(Floor $floor, array $data, Actor $actor): int
     {
-        return DB::transaction(function () use ($floor, $data, $actor): int {
+        return $this->replayingCrossedWrites(function () use ($floor, $data, $actor): int {
             $floor->loadMissing('building.site');
 
             $quantity = $data['last_number'] - $data['first_number'] + 1;
@@ -201,7 +207,7 @@ final class Jacks
             $this->log->noted(ActivityEvent::FloorJacksAdded, $floor, [], ['jacks_count' => count($told), 'jacks' => implode(', ', $told)], $actor);
 
             return count($told);
-        });
+        }, 'first_port');
     }
 
     /**
@@ -212,7 +218,7 @@ final class Jacks
      */
     public function attach(PatchPanelPort $port, int $jackId, Actor $actor): void
     {
-        DB::transaction(function () use ($port, $jackId, $actor): void {
+        $this->replayingCrossedWrites(function () use ($port, $jackId, $actor): void {
             $jack = Jack::query()->with(['floor.building.site', 'panelPort.panel.room.floor.building'])->whereKey($jackId)->lockForUpdate()->first();
 
             if ($jack === null) {
@@ -233,7 +239,7 @@ final class Jacks
             $this->cable($jack, $port->id, 'jack_id');
 
             $this->log->updated(ActivityEvent::JackUpdated, $jack, $before, $actor);
-        });
+        }, 'jack_id');
     }
 
     /**
@@ -325,6 +331,14 @@ final class Jacks
                 ]);
             }
 
+            $trunk = $this->cables->trunks(new Collection([$port]))[$port->id] ?? null;
+
+            if ($trunk !== null) {
+                throw ValidationException::withMessages([
+                    $field => __('The port :port has a link of the trunk :trunk: the back of a port takes one cable.', ['port' => $port->name(), 'trunk' => $trunk]),
+                ]);
+            }
+
             $jack->panelPort()->associate($port);
         } elseif ($portId === null) {
             $jack->panelPort()->dissociate();
@@ -396,6 +410,22 @@ final class Jacks
                     'The port :ports of :panel already has a jack.|The ports :ports of :panel already have a jack.',
                     count($occupied),
                     ['ports' => $this->enumerate(array_map(strval(...), $occupied), self::NAMED), 'panel' => $panel->name],
+                ),
+            ]);
+        }
+
+        $trunks = $this->cables->trunks($ports);
+
+        if ($trunks !== []) {
+            $trunked = $ports
+                ->filter(fn (PatchPanelPort $port): bool => isset($trunks[$port->id]))
+                ->map(fn (PatchPanelPort $port): string => $port->number.' ('.$trunks[$port->id].')');
+
+            throw ValidationException::withMessages([
+                'first_port' => trans_choice(
+                    'The port :ports of :panel has a link of a trunk: the back of a port takes one cable.|The ports :ports of :panel have links of trunks: the back of a port takes one cable.',
+                    count($trunked),
+                    ['ports' => $this->enumerate(array_values($trunked->all()), self::NAMED), 'panel' => $panel->name],
                 ),
             ]);
         }

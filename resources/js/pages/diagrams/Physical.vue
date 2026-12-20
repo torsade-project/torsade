@@ -11,17 +11,23 @@ import DeviationList from '@/components/network/DeviationList.vue';
 import { Button } from '@/components/ui/button';
 import { useDiagramPage } from '@/composables/useDiagramPage';
 import { useDiagramSettings } from '@/composables/useDiagramSettings';
-import { listedDeviations, withoutEndDevices } from '@/lib/diagram';
+import {
+    listedDeviations,
+    listedOnPanels,
+    withoutEndDevices,
+} from '@/lib/diagram';
 import type { Position } from '@/lib/diagramManual';
 import { trans, transChoice } from '@/lib/i18n';
 import { physical } from '@/routes/diagrams';
 import { create as createDevice, show as showDevice } from '@/routes/devices';
 import { index as links } from '@/routes/links';
+import { show as showPanel } from '@/routes/patch-panels';
 import {
     destroy as resetLayout,
     update as updateLayout,
 } from '@/routes/sites/diagrams/physical/layout';
-import type { PhysicalDiagramData } from '@/types';
+import { show as showTrunk } from '@/routes/trunks';
+import type { DiagramLink, PhysicalDiagramData } from '@/types';
 
 defineOptions({
     layout: {
@@ -132,10 +138,18 @@ const summary = computed<string>(() => {
 const deviceId = (key: string): number | null =>
     key.startsWith('device-') ? Number(key.slice('device-'.length)) : null;
 
+// A device at an end of the connection a line is part of.
+const deviceOf = (diagram: PhysicalDiagramData, link: DiagramLink) =>
+    diagram.links
+        .filter((one) => one.connection === link.connection)
+        .flatMap((one) => [deviceId(one.source), deviceId(one.target)])
+        .find((id) => id !== null) ?? null;
+
 // Every deviation drawn, those of the end devices hidden included, with
 // its reason and where to see it: the page of the device, the links of the
 // site that differ, or, for a cabling without a link, the page of the
-// device patched to the panel.
+// device patched to the panel; the page of the trunk, or of the panel for a
+// cord between two panels and for a loop.
 const deviationItems = computed(() => {
     const diagram = props.diagram;
     const site = props.site;
@@ -157,21 +171,65 @@ const deviationItems = computed(() => {
                 href: showDevice(device.id),
                 deviations: device.deviations,
             })),
-        ...listedDeviations(diagram.links).map(({ link, deviations }) => {
-            const patched =
-                deviceId(link.source) ?? deviceId(link.target) ?? null;
+        ...listedDeviations(diagram.links).flatMap(({ link, deviations }) => {
+            if (link.trunk !== undefined) {
+                return [
+                    {
+                        key: link.key,
+                        label: link.trunk.name,
+                        href: showTrunk(link.trunk.id),
+                        deviations,
+                    },
+                ];
+            }
 
-            return {
-                key: link.key,
-                // The reason of a deviation of the cabling names its path.
-                label: `${link.ends[0]} ↔ ${link.ends[1]}`,
-                href:
-                    link.links_count > 0 || patched === null
-                        ? linksOfSite
-                        : showDevice(patched),
-                deviations,
-            };
+            const patched =
+                deviceId(link.source) ??
+                deviceId(link.target) ??
+                deviceOf(diagram, link);
+            const panel = diagram.panels.find((one) => one.key === link.source);
+            // A cord between two panels, then the connection it is part of.
+            const ofCord = deviations.filter((deviation) =>
+                deviation.kind.startsWith('panel_cord_'),
+            );
+            const ofPath = deviations.filter(
+                (deviation) => !ofCord.includes(deviation),
+            );
+
+            return [
+                ...(ofCord.length === 0 || panel === undefined
+                    ? []
+                    : [
+                          {
+                              key: `${link.key}-cord`,
+                              label: panel.name,
+                              href: showPanel(panel.id),
+                              deviations: ofCord,
+                          },
+                      ]),
+                ...(ofPath.length === 0
+                    ? []
+                    : [
+                          {
+                              key: link.key,
+                              // The reason of a deviation of the cabling
+                              // names its path.
+                              label: `${link.ends[0]} ↔ ${link.ends[1]}`,
+                              href:
+                                  link.links_count > 0 || patched === null
+                                      ? linksOfSite
+                                      : showDevice(patched),
+                              deviations: ofPath,
+                          },
+                      ]),
+            ];
         }),
+        ...listedOnPanels(diagram.panels).map(({ panel, deviations }) => ({
+            key: panel.key,
+            label: panel.name,
+            href: showPanel(panel.id),
+            deviations,
+        })),
     ];
 });
 

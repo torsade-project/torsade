@@ -62,12 +62,13 @@ class LinkCreateRequest extends FormRequest
     }
 
     /**
-     * @return array{medium: string|null, status: string, description: string|null}
+     * @return array{medium: string|null, grade: string|null, status: string, description: string|null}
      */
     public function linkData(): array
     {
         return [
             'medium' => $this->validated('medium'),
+            'grade' => $this->validated('grade'),
             'status' => (string) $this->validated('status'),
             'description' => $this->validated('description'),
         ];

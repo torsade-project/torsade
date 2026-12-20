@@ -44,10 +44,16 @@ Pourquoi : Torsade documente le réseau tel qu'il est, y compris ses imperfectio
 | [Agrégat d'un seul côté](#agrégat-dun-seul-côté)                                             | page **Liaisons**, pages des deux équipements, schéma physique                                                                         |
 | [Liaison active sur un port désactivé](#liaison-active-sur-un-port-désactivé)                | page **Liaisons**, pages des deux équipements, schéma physique                                                                         |
 | [Cordon entre deux locaux](#cordon-entre-deux-locaux)                                        | page du panneau, page de l'équipement (ports)                                                                                          |
-| [Câblage sans liaison](#câblage-sans-liaison)                                                | pages des deux équipements (ports et section **Écarts**), page **Prises**, schéma physique                                             |
+| [Rocade et connecteur du panneau](#rocade-et-connecteur-du-panneau)                          | page de la rocade, page du panneau, schéma physique                                                                                    |
+| [Cordon entre deux panneaux](#cordon-entre-deux-panneaux)                                    | pages des deux panneaux, schéma physique                                                                                               |
+| [Câblage sans liaison](#câblage-sans-liaison)                                                | pages des deux équipements (ports et section **Écarts**), page **Prises**, page du panneau, schéma physique                            |
+| [Boucle sur un même membre](#boucle-sur-un-même-membre)                                      | page de l'équipement (ports et section **Écarts**), page **Prises**, page du panneau, schéma physique                                  |
 | [Liaison contredite par le câblage](#liaison-contredite-par-le-câblage)                      | page **Liaisons**, pages des deux équipements, schéma physique                                                                         |
 | [Câblage d'une liaison retirée](#câblage-dune-liaison-retirée)                               | page **Liaisons**, pages des deux équipements, schéma physique                                                                         |
 | [Port relié sans branchement](#port-relié-sans-branchement)                                  | page **Prises**, page de l'équipement (ports et liaisons), page **Liaisons**, schéma physique                                          |
+| [Port relié sans brassage](#port-relié-sans-brassage)                                        | page du panneau, page de l'équipement (ports et liaisons), page **Liaisons**, schéma physique                                          |
+| [Boucle de câblage](#boucle-de-câblage)                                                      | pages des panneaux, page de la rocade, schéma physique                                                                                 |
+| [Support différent de celui de la rocade](#support-différent-de-celui-de-la-rocade)          | page **Liaisons**, pages des deux équipements, page de la rocade, schéma physique                                                      |
 | [Prise non brassée](#prise-non-brassée)                                                      | page **Prises**, page du panneau, adresse (page du sous-réseau, page de l'équipement)                                                  |
 | [VLAN non porté](#vlan-non-porté)                                                            | page **Prises**, page du panneau, port au bout de la prise (page de l'équipement), adresse (page du sous-réseau, page de l'équipement) |
 
@@ -394,15 +400,50 @@ Où il apparaît : page du panneau (colonne **Écarts** du tableau des ports, et
 
 Quand il ne s'applique pas : l'équipement (et son membre) n'est rangé dans aucun local.
 
+### Rocade et connecteur du panneau
+
+Ce qu'il signifie : le type de câble d'une rocade ne correspond pas au connecteur d'un de ses deux panneaux : une fibre sur un panneau RJ45, ou du cuivre sur un panneau **Fibre LC**, **Fibre SC**, **Fibre ST** ou **Fibre MPO**.
+
+Exemple de raison : « R-01 en fibre multimode, PB-B en RJ45 ».
+
+Où il apparaît : page de la rocade, page du panneau concerné, sous le titre ; schéma physique, sur le trait de la rocade, quand un chemin dessiné la traverse.
+
+Quand il ne s'applique pas : le connecteur du panneau est **Autre**, ou la rocade est retirée.
+
+### Cordon entre deux panneaux
+
+Ce qu'il signifie : un cordon entre panneaux relie deux panneaux rangés dans deux locaux différents, ou un panneau RJ45 et un panneau fibre.
+
+Exemples de raison : « PB-B dans 1er étage › Local technique, PB-C dans 2e étage › Local technique » ; « PB-B en RJ45, ODF-1 en fibre LC ». D'un local à l'autre, c'est d'ordinaire une rocade qu'il faut déclarer.
+
+Où il apparaît : pages des deux panneaux, sur le port de chaque bout du cordon ; schéma physique, sur le trait du cordon, quand un chemin dessiné le traverse.
+
 ### Câblage sans liaison
 
-Ce qu'il signifie : deux ports sont câblés l'un à l'autre, et aucun des deux n'a de liaison. Le câblage dit qu'ils se parlent : une liaison est attendue.
+Ce qu'il signifie : deux ports de deux équipements différents sont câblés l'un à l'autre, et aucun des deux n'a de liaison. Le câblage dit qu'ils se parlent : une liaison est attendue.
 
 Exemple de raison : « sw-atelier-01 1/0/9 et ap-atelier-1 eth0 sont câblés par PB-A 9 › H.03, sans liaison » (la borne de la mezzanine de l'Atelier, dans la démonstration).
 
-Où il apparaît : pages des deux équipements (section **Ports**, et section **Écarts**), page **Prises**, schéma physique, où le câblage est dessiné en deux traits à travers le panneau.
+Où il apparaît : pages des deux équipements (section **Ports**, et section **Écarts**), page **Prises** et page du panneau quand le câblage passe par une prise, schéma physique, où le câblage est dessiné trait par trait à travers les panneaux.
 
 L'écart propose **Créer la liaison** : la page de l'équipement brassé vers le panneau s'ouvre avec la fenêtre **Relier un port**, les deux ports déjà choisis.
+
+Quand il ne s'applique pas : les deux ports sont ceux d'un même équipement, qu'aucune liaison ne peut relier.
+
+- Sur deux membres différents, ceux d'une stack ou d'une grappe de pare-feux, c'est un lien entre membres. Ce n'est pas un écart : le chemin s'affiche comme les autres, sur les deux ports et sur le schéma physique.
+- Sur le même membre, c'est une boucle : voir [Boucle sur un même membre](#boucle-sur-un-même-membre).
+
+### Boucle sur un même membre
+
+Ce qu'il signifie : deux ports d'un même membre d'un équipement sont câblés l'un à l'autre, et aucun des deux n'a de liaison. Le plus souvent, un des cordons déclarés est faux ; sinon, l'équipement est bouclé sur lui-même.
+
+Exemple de raison : « sw-coeur-01 : 1/0/1 et 1/0/2 sont câblés l'un à l'autre, sur le même membre ».
+
+Où il apparaît : page de l'équipement (section **Ports**, sur chacun des deux ports, et section **Écarts**), page **Prises** et page du panneau quand le câblage passe par une prise, schéma physique, sur le premier cordon du câblage.
+
+L'écart ne propose aucune action : une liaison relie deux équipements différents.
+
+Quand il ne s'applique pas : un des deux ports a une liaison vers un autre équipement. L'écart est alors celui de cette liaison : voir [Liaison contredite par le câblage](#liaison-contredite-par-le-câblage).
 
 ### Liaison contredite par le câblage
 
@@ -430,11 +471,39 @@ Où il apparaît : page **Prises**, page de l'équipement (section **Ports**, av
 
 L'écart propose **Brancher**, qui branche le port d'en face sur la prise, quand il est du même site que la prise, que son équipement n'est pas retiré et qu'il n'a encore aucun cordon.
 
-Quand il ne s'applique pas : le port de panneau n'a pas de prise (un panneau de rocade, comme PB-FO dans la démonstration, relie des liaisons sans prise) ; la liaison est retirée.
+Quand il ne s'applique pas : le port de panneau n'a pas de prise (un panneau fibre, comme PB-FO dans la démonstration, reçoit des rocades : voir [Port relié sans brassage](#port-relié-sans-brassage)) ; la liaison est retirée.
+
+### Port relié sans brassage
+
+Ce qu'il signifie : un port a une liaison, mais son câblage s'arrête à un port de panneau sans cordon, le plus souvent à l'autre bout d'une rocade. Sans liaison, ce n'est pas un écart : une rocade non brassée est un état normal.
+
+Exemple de raison : « sw-coeur-01 1/1/1 est relié à sw-etage-2 1/1/1 ; son câblage s'arrête à PB-E 3, non brassé ».
+
+Où il apparaît : page du panneau, sur ce port ; page de l'équipement ; page **Liaisons** ; schéma physique.
+
+L'écart propose **Brasser** : le cordon de brassage est posé entre ce port de panneau et le port en face de la liaison. L'action n'est proposée qu'à un `editor` ou un `admin`, et seulement quand le port en face est du même site que le panneau et n'a encore aucun cordon.
+
+### Boucle de câblage
+
+Ce qu'il signifie : des rocades et des cordons entre panneaux reviennent à leur point de départ, sans mener à aucun équipement. Un des cordons ou un des liens est faux.
+
+Exemple de raison : « Le câblage de PB-B 3 revient sur lui-même par R-01 et PB-C 7 ».
+
+Où il apparaît : pages des panneaux, sur chacun des ports de la boucle ; page de la rocade, sur le lien ; schéma physique, sur les panneaux dessinés.
+
+### Support différent de celui de la rocade
+
+Ce qu'il signifie : le câblage d'une liaison traverse une rocade d'un autre type que son support : une liaison en cuivre par une rocade en fibre, une fibre monomode par une rocade multimode. Un DAC ou un AOC va directement d'un port à l'autre : il ne traverse aucune rocade.
+
+Exemples de raison : « Liaison en cuivre, rocade R-01 en fibre multimode » ; « Liaison DAC par la rocade R-01 ». Un écart par rocade traversée.
+
+Où il apparaît : page **Liaisons**, pages des deux équipements, page de la rocade, schéma physique.
+
+Quand il ne s'applique pas : le support de la liaison est **Non précisé** ou **Autre**. Une catégorie différente, une fibre OM4 par une rocade OM3 par exemple, n'est pas un écart.
 
 ### Prise non brassée
 
-Ce qu'il signifie : une adresse active est branchée sur une prise qui ne mène à aucun port d'équipement, soit parce que la prise n'est reliée à aucun port de panneau, soit parce que ce port de panneau n'a pas de cordon.
+Ce qu'il signifie : une adresse active est branchée sur une prise dont le chemin, côté panneau, ne mène à aucun port d'équipement : la prise n'est reliée à aucun port de panneau, ce port n'a pas de cordon, le chemin s'arrête plus loin, au bout d'une rocade par exemple, ou un objet retiré (équipement, panneau, rocade ou prise) le coupe.
 
 Exemple de raison : « Prise R.05 non brassée » (l'imprimante de l'accueil du Siège, dans la démonstration).
 
@@ -468,10 +537,16 @@ Quand il ne s'applique pas :
 Rôle : `editor` ou `admin`.
 
 - Cordon entre deux locaux : si le cordon est réel, laissez l'écart et décrivez-le sur le cordon (**Modifier le cordon**) ; sinon, corrigez le **Local** de l'équipement ou de son membre, ou rebrassez. Les deux bouts d'un cordon ne changent pas : pour le passer sur un autre port, **Débrasser** le port, puis le brasser de nouveau avec **Brasser…** depuis la page du bon panneau.
+- Rocade et connecteur du panneau : corrigez le **Type de câble** de la rocade, ou le **Connecteur** du panneau.
+- Cordon entre deux panneaux : déclarez une rocade entre les deux locaux à la place du cordon, ou rebrassez vers le bon panneau.
 - Câblage sans liaison : **Créer la liaison**, depuis l'écart, si les deux ports se parlent ; sinon **Débrancher** l'équipement de la prise ou **Débrasser** le port.
+- Boucle sur un même membre : **Débrasser** ou **Débrancher** le port dont le cordon est faux, puis déclarez le bon cordon.
 - Liaison contredite par le câblage : corrigez la liaison (supprimez-la et reliez le bon port), ou rebrassez la prise vers le port de la liaison, ou branchez l'équipement sur la bonne prise.
 - Câblage d'une liaison retirée : **Débrancher** l'équipement de la prise, ou **Débrasser** le port, si le câblage n'existe plus ; sinon remettez la liaison au statut **Active**.
 - Port relié sans branchement : **Brancher**, depuis l'écart, si l'équipement d'en face est bien branché sur cette prise ; sinon **Débrasser** le port, ou corrigez la liaison.
+- Port relié sans brassage : **Brasser**, depuis l'écart, si l'équipement d'en face est bien raccordé à ce port de panneau ; sinon **Débrasser** le port, ou corrigez la liaison.
+- Boucle de câblage : **Débrasser** le cordon entre panneaux qui est faux, ou retirer le lien de la rocade.
+- Support différent de celui de la rocade : corrigez le **Support** de la liaison, ou le **Type de câble** de la rocade.
 - Prise non brassée : sur la page du panneau, reliez la prise à un port de panneau (**Relier une prise**) si ce n'est pas fait, puis brassez ce port vers le port du switch (**Brasser…**). Si l'appareil n'est en fait pas branché là, changez la **Prise** de l'adresse dans **Modifier l'adresse IP**.
 - VLAN non porté : réglez le port au bout de la prise avec **Mode et VLAN** pour qu'il porte le VLAN de l'adresse, ou rebrassez la prise vers un port qui le porte, ou changez la **Prise** de l'adresse si elle est fausse.
 

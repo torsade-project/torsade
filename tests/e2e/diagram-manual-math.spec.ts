@@ -2,7 +2,17 @@
 // No page is opened here: the plain test, without the fixtures that watch a
 // browser.
 import { expect, test } from '@playwright/test';
-import { listedDeviations, withoutEndDevices } from '@/lib/diagram';
+import {
+    halfway,
+    lineDashes,
+    lineLabel,
+    lineWidths,
+    listedDeviations,
+    listedOnPanels,
+    rightAngled,
+    warningPoint,
+    withoutEndDevices,
+} from '@/lib/diagram';
 import type { LaidDiagram } from '@/lib/diagram';
 import {
     facing,
@@ -11,6 +21,7 @@ import {
     MANUAL,
     manualLayout,
     route,
+    routeAround,
     snap,
 } from '@/lib/diagramManual';
 import type {
@@ -23,8 +34,8 @@ import type {
 // The layout placed by hand, worked out without a browser: positions on the
 // grid, the row of the devices not placed, ports on the side that faces the
 // other end, links in right angles, frames around their devices and their
-// panels. Then what the page shows without the end devices, and the
-// deviations it lists.
+// panels. Then what the page shows without the end devices, the deviations
+// it lists, and how a path through several panels is drawn.
 
 const device = (
     name: string,
@@ -276,6 +287,66 @@ const cabled: PhysicalDiagramData = {
         deviations: 1,
     },
 };
+
+// --- A cabling through several panels ----------------------------------------------
+
+const panelNamed = (id: number, place: string, ports: string[]) => ({
+    key: `patch_panel-${id}`,
+    id,
+    name: `PB-${id}`,
+    planned: false,
+    place,
+    ports: ports.map((name) => ({ key: `panel-port-${id}-${name}`, name })),
+});
+
+const trunk = { id: 1, name: 'R-01', medium_label: 'Fibre multimode OM4' };
+
+// The switch of the room 1, the panel PB-1, the trunk R-01, the port 1 of
+// the panel PB-2, a cord to its port 2, the jack B.12, then the device at
+// the other end.
+const through = (to: [string, string | null]): DiagramLink[] => {
+    const line = (
+        kind: DiagramLink['segment'],
+        from: [string, string | null],
+        target: [string, string | null],
+        extra: Partial<DiagramLink> = {},
+    ): DiagramLink => ({
+        ...segment('link-9', 'rack', from, target, extra),
+        key: `link-9-${kind}`,
+        segment: kind,
+    });
+
+    return [
+        line('office', ['patch_panel-2', 'panel-port-2-2'], to, {
+            jack: 'B.12',
+        }),
+        line(
+            'panel_cord',
+            ['patch_panel-2', 'panel-port-2-1'],
+            ['patch_panel-2', 'panel-port-2-2'],
+        ),
+        line(
+            'rack',
+            ['device-sw', 'port-sw-1'],
+            ['patch_panel-1', 'panel-port-1-1'],
+        ),
+        line(
+            'trunk',
+            ['patch_panel-1', 'panel-port-1-1'],
+            ['patch_panel-2', 'panel-port-2-1'],
+            { trunk, fibre: true },
+        ),
+    ];
+};
+
+const long = (to: [string, string | null]): PhysicalDiagramData => ({
+    ...cabled,
+    panels: [
+        panelNamed(1, 'room-1', ['1']),
+        panelNamed(2, 'room-2', ['1', '2']),
+    ],
+    links: through(to),
+});
 
 // Every segment of a line, horizontal or vertical.
 const rightAngles = (points: { x: number; y: number }[]): boolean =>
@@ -631,4 +702,192 @@ test('a cabling that tells what the direct line of its link tells is listed once
         ['link-sw-ap', ['link_contradicted_by_cabling']],
         ['cabling-12-rack', ['cabling_without_link']],
     ]);
+});
+
+test('a deviation of a trunk that two links go through, or of a loop through two panels, is listed once', () => {
+    const connector = { kind: 'trunk_connector', reason: 'R-01 en cuivre' };
+    const loop = { kind: 'cabling_loop', reason: 'Boucle' };
+    const [, , , first] = through(['device-ap', 'port-ap-eth0']);
+    const second = { ...first, key: 'link-10-trunk', connection: 'link-10' };
+
+    first.deviations = [connector];
+    second.deviations = [connector, { ...connector, reason: 'Autre' }];
+
+    expect(
+        listedDeviations([first, second]).map((item) => [
+            item.link.key,
+            item.deviations.map((one) => one.reason),
+        ]),
+    ).toEqual([
+        ['link-9-trunk', ['R-01 en cuivre']],
+        ['link-10-trunk', ['Autre']],
+    ]);
+
+    const panels = [1, 2, 3].map((id) => ({
+        ...panelNamed(id, 'room-1', ['1']),
+        ...(id === 3 ? {} : { deviations: [loop] }),
+    }));
+
+    expect(
+        listedOnPanels(panels).map((item) => [
+            item.panel.name,
+            item.deviations,
+        ]),
+    ).toEqual([['PB-1', [loop]]]);
+});
+
+test('a line tells what it is by its sides, its thickness, its dashes and its label', () => {
+    const [office, cord, rack, riser] = through(['device-ap', 'port-ap-eth0']);
+
+    expect([office, cord, rack, riser].map(lineLabel)).toEqual([
+        { text: 'B.12', font: 'jack' },
+        null,
+        null,
+        { text: 'R-01', font: 'jack' },
+    ]);
+
+    // Two sides for a trunk alone, thicker for a fibre.
+    expect(lineWidths(rack)).toEqual({ whole: 1.5, between: 0 });
+    expect(lineWidths({ ...rack, fibre: true }).whole).toBe(3.5);
+    expect(lineWidths(riser).between).toBeGreaterThan(0);
+    expect(lineWidths(riser).whole).toBeGreaterThan(
+        lineWidths({ ...riser, fibre: false }).whole,
+    );
+
+    // Every one of them has its own dashes, planned or not.
+    const dashes = [rack, cord]
+        .flatMap((line) => [line, { ...line, planned: true }])
+        .map(lineDashes);
+
+    expect(dashes[0]).toBeUndefined();
+    expect(new Set(dashes).size).toBe(4);
+    expect(lineDashes({ ...riser, planned: true })).toBe(dashes[1]);
+});
+
+test('hidden, an end device at the end of a long cabling takes the whole of it away', () => {
+    // Plugged into the jack at the other end, by its address.
+    const hidden = withoutEndDevices(long(['device-pc', null]));
+
+    expect(hidden.diagram.links).toEqual([]);
+    expect(hidden.diagram.panels).toEqual([]);
+    expect(hidden.counts).toEqual({ 'device-sw': 1 });
+
+    // An access point there: everything stays, every panel with its ports.
+    const kept = withoutEndDevices(long(['device-ap', 'port-ap-eth0']));
+
+    expect(kept.diagram.links).toHaveLength(4);
+    expect(
+        kept.diagram.panels.map((one) => one.ports.map((port) => port.name)),
+    ).toEqual([['1'], ['1', '2']]);
+    expect(kept.counts).toEqual({});
+});
+
+test('a cord between two ports of one panel goes around it, never across', () => {
+    const box = { x: 0, y: 0, width: 100, height: 40 };
+    const points = {
+        top: { x: 30, y: 0 },
+        bottom: { x: 60, y: 40 },
+        left: { x: 0, y: 20 },
+        right: { x: 100, y: 20 },
+    };
+    const sides = ['top', 'bottom', 'left', 'right'] as const;
+
+    for (const from of sides) {
+        for (const to of sides) {
+            const end =
+                from === to
+                    ? {
+                          x:
+                              points[to].x +
+                              (from === 'top' || from === 'bottom' ? 20 : 0),
+                          y:
+                              points[to].y +
+                              (from === 'top' || from === 'bottom' ? 0 : 10),
+                      }
+                    : points[to];
+            const line = routeAround(box, points[from], from, end, to);
+
+            expect(rightAngles(line), `${from} to ${to}`).toBe(true);
+            expect(line[0]).toEqual(points[from]);
+            expect(line.at(-1)).toEqual(end);
+
+            // No segment has its middle inside the panel.
+            for (const [index, point] of line.slice(1).entries()) {
+                const x = (point.x + line[index].x) / 2;
+                const y = (point.y + line[index].y) / 2;
+
+                expect(
+                    x > 0 && x < 100 && y > 0 && y < 40,
+                    `${from} to ${to}, at ${x},${y}`,
+                ).toBe(false);
+            }
+        }
+    }
+});
+
+test('placed by hand, a port of a panel faces the trunk at its back, not the port of the same panel its cord leads to', () => {
+    const laid = manualLayout(
+        { ...auto, devices: [], panels: [], links: [] },
+        long(['device-ap', 'port-ap-eth0']),
+        {
+            'device-sw': { x: 0, y: 0 },
+            'patch_panel-1': { x: 0, y: 160 },
+            'patch_panel-2': { x: 0, y: 400 },
+            'device-ap': { x: 0, y: 640 },
+        },
+        false,
+        title,
+    );
+    const port = (key: string) =>
+        laid.panels.flatMap((one) => one.ports).find((one) => one.key === key)
+            ?.y;
+
+    // The trunk comes from above, the jack leads below.
+    expect(port('panel-port-2-1')).toBe(400 - 5);
+    expect(port('panel-port-2-2')).toBe(440 - 5);
+
+    for (const line of laid.links) {
+        expect(rightAngles(line.points), line.link.key).toBe(true);
+    }
+
+    expect(laid.links).toHaveLength(4);
+});
+
+test('a bend too many of the automatic layout is left out, and a warning does not cover the label of its line', () => {
+    const at = (text: string) =>
+        text.split(' ').map((point) => {
+            const [x, y] = point.split(',').map(Number);
+
+            return { x, y };
+        });
+
+    // As ELK gives them, around the panel at the start of a line, then at
+    // its end.
+    expect(
+        rightAngled(at('178,947 178,912 252,912 178,1017 252,1017 252,1042')),
+    ).toEqual(at('178,947 178,912 252,912 252,1017 252,1042'));
+    expect(
+        rightAngled(at('386,362 386,635 347,635 386,720 347,720 347,660')),
+    ).toEqual(at('386,362 386,635 386,720 347,720 347,660'));
+
+    // Nothing to leave out: a bend is added; a line already right stays.
+    expect(rightAngles(rightAngled(at('0,0 10,10')))).toBe(true);
+
+    const straight = at('0,0 0,100');
+
+    expect(rightAngled(straight)).toBe(straight);
+
+    // Halfway, unless the label is there.
+    const label = { x: 4, y: 41, width: 40, height: 18 };
+    const point = warningPoint(straight, label);
+
+    expect(warningPoint(straight, null)).toEqual(halfway(straight));
+    expect(point.x).toBe(0);
+    expect(point.y).toBeLessThan(41 - 11);
+    expect(warningPoint(straight, { ...label, x: 40 })).toEqual({
+        x: 0,
+        y: 50,
+    });
+    // A line its label covers whole keeps its warning halfway.
+    expect(warningPoint(at('0,45 0,55'), label)).toEqual({ x: 0, y: 50 });
 });

@@ -29,6 +29,7 @@ const GROUPS = [
         entries: [
             'Équipements',
             'Liaisons',
+            'Rocades',
             'Schéma physique',
             'Prises',
             "Modèles d'équipement",

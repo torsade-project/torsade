@@ -9,6 +9,10 @@ export type Option<T extends string | number = string> = {
     label: string;
 };
 
+// A medium of a link or of a trunk, with the grades it can have: none for a
+// DAC, an AOC or any other cable.
+export type MediumOption = Option & { grades: Option[] };
+
 export type StatusValue = 'planned' | 'active' | 'retired';
 
 export type Site = {
@@ -69,6 +73,13 @@ export type Deviation = {
         | {
               type: 'plug';
               jack: number;
+              port: number;
+          }
+        | {
+              type: 'patch';
+              panel: number;
+              panel_port: number;
+              device: number;
               port: number;
           };
 };
@@ -457,6 +468,14 @@ export type PanelPort = {
         status: StatusValue;
         status_label: string;
     } | null;
+    // The link of a trunk at its back, told when one is there instead of a
+    // jack: "R-01 › PB-B 3".
+    trunk_link?: {
+        id: number;
+        trunk: { id: number; name: string };
+        // The port at its other end.
+        opposite: PlacedPanelPort;
+    };
     cord: {
         id: number;
         color: string | null;
@@ -466,6 +485,15 @@ export type PanelPort = {
         // What the port of the device carries; null without a mode.
         configuration: string | null;
     } | null;
+    // The cord between panels at its front, told when one is there instead
+    // of a patch cord.
+    panel_cord?: {
+        id: number;
+        color: string | null;
+        description: string | null;
+        // The port at its other end.
+        opposite: PlacedPanelPort;
+    };
     deviations: Deviation[];
 };
 
@@ -478,7 +506,7 @@ export type PlaceFloor = {
     rooms: PlaceRoom[];
 };
 
-// A patch panel of a site with its ports that have no jack: what a jack of
+// A patch panel of a site with its ports free at their back: what a jack of
 // the site can be cabled to.
 export type PanelChoice = {
     id: number;
@@ -517,6 +545,111 @@ export type FreeJackGroup = {
     floor: number;
     place: string;
     jacks: FreeJack[];
+};
+
+// A trunk: a cable laid once between two patch panels of one site.
+export type Trunk = {
+    id: number;
+    // "R-01".
+    name: string;
+    site: SiteOption;
+    // Its first panel, then its second one.
+    panels: [TrunkPanel, TrunkPanel];
+    medium: string;
+    grade: string | null;
+    // With its grade: "Fibre multimode OM4".
+    medium_label: string;
+    // Whether its capacity counts fibres, or pairs of copper.
+    fibre: boolean;
+    capacity: number | null;
+    length_m: number | null;
+    description: string | null;
+    status: StatusValue;
+    status_label: string;
+    links_count: number;
+};
+
+export type TrunkPanel = {
+    id: number;
+    name: string;
+    // The room it is kept in, with where it is.
+    place: string;
+    port_count: number;
+    connector_label: string;
+};
+
+// What a port of a panel is patched to at its front: a port of a device, or
+// a port of a panel.
+export type PanelPortFront = DevicePort | { panel_port: PlacedPanelPort };
+
+// A port of a panel named away from it, "PB-C 7", with the room it is in.
+export type PlacedPanelPort = {
+    id: number;
+    name: string;
+    panel_id: number;
+    place: string;
+};
+
+// A port of a panel as the window "Patch to a panel" offers it, with what it
+// is already patched to: "sw-etage-1 1/0/24", "PB-C 7".
+export type PanelPortFrontChoice = {
+    number: number;
+    cord: string | null;
+};
+
+// A link of a trunk: a port of its first panel face to face with a port of
+// its second one.
+export type TrunkLinkLine = {
+    id: number;
+    ends: [TrunkLinkEnd, TrunkLinkEnd];
+    // The whole path that goes through it, from a port of a device to
+    // another one, or to where it stops; null when nothing is patched at
+    // either of its ends.
+    path: {
+        from: DevicePort | null;
+        steps: CabledStep[];
+        to: DevicePort | null;
+    } | null;
+    deviations: Deviation[];
+};
+
+// A port of a device, named with it: "sw-etage-1 1/0/24".
+export type DevicePort = {
+    device: { id: number; name: string };
+    port: { id: number; name: string };
+};
+
+export type TrunkLinkEnd = {
+    id: number;
+    number: number;
+    // "PB-A 3".
+    name: string;
+    front: PanelPortFront | null;
+};
+
+// A port of a panel with what is at its back: the label of a jack, the name
+// of a trunk, or nothing.
+export type PanelPortBack = {
+    number: number;
+    cable: string | null;
+};
+
+// The panels of a site kept in one room, under the path of the room.
+export type PanelGroup = {
+    room: number;
+    place: string;
+    panels: {
+        id: number;
+        name: string;
+        port_count: number;
+        connector_label: string;
+    }[];
+};
+
+// The filters of the list of trunks, as the address of the page keeps them.
+export type TrunkFilters = {
+    site: string;
+    status: string;
 };
 
 // A device of the site of a panel, which a port of the panel is patched to.
@@ -567,6 +700,13 @@ export type JackPathData = {
     port: { id: number; name: string } | null;
     // What the port of the device carries; null without a mode.
     configuration: string | null;
+    // What lies between the port of its panel and the device, when the path
+    // goes on through trunks or cords between panels.
+    via?: CabledStep[];
+    // What stops it elsewhere than at the front of a port of a panel: no
+    // cable at the back of one, a jack where nothing is plugged, or
+    // something retired, by its name.
+    stop?: { reason: 'back' | 'jack' | 'retired'; name: string | null };
 };
 
 // A jack as the list of jacks shows it.
@@ -802,6 +942,9 @@ export type Port = {
               };
           })
         | null;
+    // Where its cord leads, told when it goes further than one port of a
+    // panel.
+    path?: CabledStep[];
     // How its cabling differs from what is declared around it.
     deviations: Deviation[];
 };
@@ -860,8 +1003,10 @@ export type LinkEnd = {
 // near end is the port of that device; elsewhere, its end 1.
 export type DeviceLink = {
     id: number;
-    // What carries it, when it is known.
+    // What carries it, when it is known, and its grade; in words, the two
+    // together: "Fibre multimode OM4".
     medium: string | null;
+    grade: string | null;
     medium_label: string | null;
     status: StatusValue;
     status_label: string;
@@ -875,8 +1020,40 @@ export type DeviceLink = {
     deviations: Deviation[];
 };
 
-// The physical path of a link: the port patched to a panel, the port of the
-// panel and the jack where the port in front is plugged.
+// A step of a cabled path: a port of a panel, a trunk or a jack, with its
+// name and where it is. Two ports of panels that follow each other are
+// joined by a cord between panels.
+export type CabledStep =
+    | {
+          type: 'panel_port';
+          id: number;
+          // "PB-A 3".
+          name: string;
+          panel_id: number;
+          // The room of its panel, with where it is.
+          place: string;
+      }
+    | {
+          type: 'trunk';
+          id: number;
+          name: string;
+          // Its type of cable with its grade: "Fibre multimode OM4".
+          medium: string;
+          // The rooms of the two panels it joins, in the order of the path.
+          places: [string, string];
+      }
+    | {
+          type: 'jack';
+          id: number;
+          name: string;
+          floor_id: number;
+          // The building and the floor of the jack.
+          place: string;
+      };
+
+// The physical path of a link: the port it is told from, the first port of a
+// panel, the jack where the port in front is plugged, if it goes through
+// one, and every step in order.
 export type CabledPath = {
     port_id: number;
     panel_port: {
@@ -892,7 +1069,8 @@ export type CabledPath = {
         floor_id: number;
         // The building and the floor of the jack.
         place: string;
-    };
+    } | null;
+    steps: CabledStep[];
 };
 
 // A line of a table of links: one link, or the links between the ports of
@@ -1177,6 +1355,8 @@ export type DiagramPanel = {
     planned: boolean;
     place: string;
     ports: { key: string; name: string }[];
+    // The loops of trunks and cords it is in, if any.
+    deviations?: Deviation[];
 };
 
 // A building, a floor, a room, or the frame of the devices kept in no room.
@@ -1190,14 +1370,15 @@ export type DiagramPlace = {
 
 // A line drawn, read from its source down to its target: a link from one
 // port to the other, the links between two aggregates being one; or a
-// segment of a connection that has a cabled path, from the port of a device
-// to the port of a panel ("rack"), then from there to the device plugged in
-// ("office"), which the jack names.
+// segment of a connection that has a cabled path: from the port of a device
+// to the port of a panel ("rack"), from the port of a panel to the one a
+// trunk ("trunk") or a cord ("panel_cord") joins it to, or between the port
+// of a panel and the device plugged in ("office"), which the jack names.
 export type DiagramLink = {
     key: string;
     // The connection the line is part of: its own key for a direct line.
     connection: string;
-    segment: 'direct' | 'rack' | 'office';
+    segment: 'direct' | 'rack' | 'office' | 'trunk' | 'panel_cord';
     source: string;
     // Null at a device cabled by its address: the line ends on its edge.
     source_port: string | null;
@@ -1209,6 +1390,8 @@ export type DiagramLink = {
     label: string | null;
     // The jack an office segment goes through: "B.15".
     jack: string | null;
+    // The trunk a trunk segment follows, with its type of cable.
+    trunk?: { id: number; name: string; medium_label: string };
     // The cabled path of a connection: "PB-B 15 › B.15".
     through: string | null;
     // The cabled path of each link of an aggregated line.

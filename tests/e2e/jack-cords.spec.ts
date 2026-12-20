@@ -7,7 +7,8 @@ import { expect, test } from './support/fixtures';
 // into a jack from the jack, its cord changed, then unplugged; a link
 // created from the deviation of a cabling without a link, and a port in
 // front plugged from the deviation of a port linked without a plug, each
-// deviation then gone; every port of a device unplugged at once.
+// deviation then gone; two ports of one device cabled to each other, on two
+// of its members, then on one; every port of a device unplugged at once.
 //
 // Each scenario leaves the demonstration as it found it: the scenarios of
 // the other files, and the pictures of the screens, count on it.
@@ -281,6 +282,161 @@ test('the port in front of a link is plugged from the deviation of a port linked
         .getByRole('button', { name: 'Débrancher' })
         .click();
     await expect(page.getByText('Port débranché de la prise.')).toBeVisible();
+});
+
+test('two members of a stack are cabled to each other without a deviation, and two ports of one member are a loop', async ({
+    page,
+    logIn,
+}) => {
+    // The pages of a device and the diagram of the head office, twice.
+    test.slow();
+
+    const openPanel = async (): Promise<void> => {
+        await page.goto('/sites');
+        await page.getByRole('link', { name: 'Siège', exact: true }).click();
+        await page
+            .locator('[data-test="place-panel"][data-panel="PB-C"]')
+            .getByRole('link', { name: 'PB-C', exact: true })
+            .click();
+        await expect(
+            page.getByRole('heading', { name: 'PB-C', exact: true }),
+        ).toBeVisible();
+    };
+
+    const plug = async (port: string): Promise<void> => {
+        await page.locator(`[data-test="plug-port-${port}"]`).click();
+
+        const window = page.locator('[data-test="jack-plug-dialog"]');
+
+        await window
+            .locator('[data-test="pluggable-jack"][data-jack="C.12"]')
+            .getByRole('radio')
+            .check();
+        await window.locator('[data-test="save-jack-plug"]').click();
+        await expect(
+            page.getByText('Port branché sur la prise.'),
+        ).toBeVisible();
+        await expect(
+            portRow(page, port).locator('[data-test="port-jack-cord"]'),
+        ).toHaveText(/branché sur\s*C\.12/);
+    };
+
+    const unplug = async (port: string): Promise<void> => {
+        await page.locator(`[data-test="unplug-port-${port}"]`).click();
+        await confirmation(page, 'Débrancher ce port ?')
+            .getByRole('button', { name: 'Débrancher' })
+            .click();
+        await expect(
+            portRow(page, port).locator('[data-test="port-jack-cord"]'),
+        ).toHaveCount(0);
+    };
+
+    // The lines of the cabling on the diagram: the cord of the panel, and
+    // the one of the jack.
+    const openDiagram = async (): Promise<Locator> => {
+        await page.goto('/diagrams/physical');
+        await page
+            .getByLabel('Site', { exact: true })
+            .selectOption({ label: 'Siège' });
+
+        const lines = page
+            .locator('[data-test="diagram"] [data-link][data-segment]')
+            .filter({
+                has: page.locator('title', { hasText: 'par PB-C 12 › C.12' }),
+            });
+
+        await expect(lines).toHaveCount(2);
+
+        return lines;
+    };
+
+    const told = (scope: Locator): Locator =>
+        scope.locator(
+            '[data-deviation="member_loop"], [data-deviation="cabling_without_link"]',
+        );
+
+    await logIn('editor');
+    await openPanel();
+    await page.locator('[data-test="patch-12"]').click();
+
+    const patching = page.locator('[data-test="patch-cord-dialog"]');
+
+    await choose(
+        patching.locator('[data-test="cord-device"]'),
+        /^\s*sw-serveurs/,
+    );
+    await choose(
+        patching.locator('[data-test="cord-port"]'),
+        /^\s*1\/0\/20\s*$/,
+    );
+    await patching.locator('[data-test="save-patch-cord"]').click();
+    await expect(page.getByText('1 port brassé.')).toBeVisible();
+
+    // From one member to the other: the path, and nothing that differs.
+    await openDevice(page, 'sw-serveurs');
+    await plug('2/0/20');
+    await expect(
+        portRow(page, '1/0/20').locator('[data-test="port-cord"]'),
+    ).toHaveText(/brassé vers\s*C\.12/);
+    await expect(told(page.locator('body'))).toHaveCount(0);
+
+    let lines = await openDiagram();
+
+    for (const line of await lines.all()) {
+        await expect(line).not.toHaveAttribute('data-deviation', 'true');
+        await expect(line.locator('title')).toContainText(
+            'sw-serveurs › 1/0/20 ↔ sw-serveurs › 2/0/20',
+        );
+    }
+
+    // On one member: a loop, told on both ports without any action.
+    const reason =
+        "sw-serveurs : 1/0/20 et 1/0/21 sont câblés l'un à l'autre, sur le même membre";
+
+    await openDevice(page, 'sw-serveurs');
+    await unplug('2/0/20');
+    await plug('1/0/21');
+
+    for (const port of ['1/0/20', '1/0/21']) {
+        await expect(told(portRow(page, port))).toHaveText([
+            new RegExp(reason),
+        ]);
+    }
+
+    await expect(page.locator('[data-test="create-cabled-link"]')).toHaveCount(
+        0,
+    );
+
+    // Drawn on the cord of the panel, and listed once under the diagram,
+    // with the page of the device.
+    lines = await openDiagram();
+
+    const line = (segment: string): Locator =>
+        lines.and(page.locator(`[data-segment="${segment}"]`));
+
+    await expect(line('rack')).toHaveAttribute('data-deviation', 'true');
+    await expect(line('office')).toHaveCount(1);
+    await expect(line('office')).not.toHaveAttribute('data-deviation', 'true');
+
+    const item = page
+        .getByRole('region', { name: 'Écarts du schéma' })
+        .locator('[data-test="deviation-item"]')
+        .filter({ hasText: reason });
+
+    await expect(item).toHaveCount(1);
+    await item.getByRole('link').click();
+    await expect(
+        page.getByRole('heading', { name: 'sw-serveurs', exact: true }),
+    ).toBeVisible();
+
+    // Back as the demonstration has it.
+    await unplug('1/0/21');
+    await openPanel();
+    await page.locator('[data-test="unpatch-12"]').click();
+    await confirmation(page, 'Débrasser ce port ?')
+        .getByRole('button', { name: 'Débrasser' })
+        .click();
+    await expect(page.getByText('Port débrassé.')).toBeVisible();
 });
 
 test('every port of a device is unplugged at once, the button there only when one is plugged', async ({

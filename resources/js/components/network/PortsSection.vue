@@ -5,6 +5,7 @@ import { Cable, Plug, Unplug } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
+import CabledSteps from '@/components/network/CabledSteps.vue';
 import Deviation from '@/components/network/Deviation.vue';
 import JackPlugDialog from '@/components/network/JackPlugDialog.vue';
 import LinkDialog from '@/components/network/LinkDialog.vue';
@@ -29,6 +30,7 @@ import type {
     DeviceMember,
     LinkableDevices,
     LinkDraft,
+    MediumOption,
     OppositePorts,
     Option,
     PluggableJackGroup,
@@ -66,7 +68,7 @@ const props = defineProps<{
     // What the window "Link…" chooses among: the media and the statuses of
     // a link, the devices found for what was typed there and the free
     // ports of the one chosen.
-    linkMedia: Option[];
+    linkMedia: MediumOption[];
     linkStatuses: Option[];
     linkable?: LinkableDevices;
     oppositePorts?: OppositePorts | null;
@@ -838,8 +840,28 @@ const columnCount = computed<number>(() => (props.canEdit ? 9 : 7));
                                 <!-- The cord of the port, towards the jack of
                                      the port of the panel when it has one:
                                      "patched to B.15". -->
+                                <!-- Where the cord leads when it goes on
+                                     through other panels: "patched to PB-A
+                                     3 › R-01 › PB-B 3". -->
                                 <div
-                                    v-if="port.cord"
+                                    v-if="port.path"
+                                    class="text-note whitespace-normal"
+                                    :data-test="
+                                        port.cord
+                                            ? 'port-cord'
+                                            : 'port-jack-cord'
+                                    "
+                                >
+                                    <span class="text-muted-foreground">{{
+                                        port.cord
+                                            ? $t('patched to')
+                                            : $t('plugged into')
+                                    }}</span>
+                                    {{ ' ' }}
+                                    <CabledSteps :steps="port.path" />
+                                </div>
+                                <div
+                                    v-else-if="port.cord"
                                     class="text-note"
                                     data-test="port-cord"
                                 >
@@ -866,7 +888,7 @@ const columnCount = computed<number>(() => (props.canEdit ? 9 : 7));
                                      the whole place of the jack in the
                                      tooltip. -->
                                 <div
-                                    v-if="port.jack_cord"
+                                    v-if="port.jack_cord && !port.path"
                                     class="text-note"
                                     data-test="port-jack-cord"
                                 >

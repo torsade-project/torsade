@@ -83,7 +83,7 @@ class LinkController extends Controller
             ),
             // The statuses of a link, agreed with it.
             'statuses' => Status::options(feminine: true),
-            'media' => LinkMedium::options(),
+            'media' => LinkMedium::optionsWithGrades(),
         ]);
     }
 

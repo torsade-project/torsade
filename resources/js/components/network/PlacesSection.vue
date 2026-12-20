@@ -155,7 +155,7 @@ const deletionDescription = computed<string>(() => {
             );
         case 'panel':
             return trans(
-                ':name will be deleted with its ports. A panel one of whose ports still has a jack or a cord cannot be deleted.',
+                ':name will be deleted with its ports. A panel one of whose ports still has a jack or a cord, or where a trunk ends, cannot be deleted.',
                 { name },
             );
         default:

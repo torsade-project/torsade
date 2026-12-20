@@ -71,6 +71,7 @@ class DemoCommand extends Command
         $this->components->twoColumnDetail(__('Aggregates'), (string) $counts['port_aggregates']);
         $this->components->twoColumnDetail(__('Links'), (string) $counts['links']);
         $this->components->twoColumnDetail(__('Patch panels'), (string) $counts['patch_panels']);
+        $this->components->twoColumnDetail(__('Trunks'), (string) $counts['trunks']);
         $this->components->twoColumnDetail(__('Jacks'), (string) $counts['jacks']);
         $this->components->twoColumnDetail(__('Patch cords'), (string) $counts['patch_cords']);
         $this->components->twoColumnDetail(__('Jack cords'), (string) $counts['jack_cords']);

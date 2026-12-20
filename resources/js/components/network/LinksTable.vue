@@ -5,19 +5,19 @@ import { ChevronDown, ChevronRight } from '@lucide/vue';
 import { ref } from 'vue';
 import { toast } from 'vue-sonner';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
+import CabledSteps from '@/components/network/CabledSteps.vue';
 import Deviation from '@/components/network/Deviation.vue';
 import LinkEditDialog from '@/components/network/LinkEditDialog.vue';
 import StatusBadge from '@/components/network/StatusBadge.vue';
 import RowActions from '@/components/RowActions.vue';
 import { trans } from '@/lib/i18n';
 import { show as showDevice } from '@/routes/devices';
-import { index as jacksIndex } from '@/routes/jacks';
 import { destroy } from '@/routes/links';
 import type {
-    CabledPath,
     DeviceLink,
     LinkEnd,
     LinkLine,
+    MediumOption,
     Option,
     StatusValue,
 } from '@/types';
@@ -30,10 +30,10 @@ import type {
 // On the page of a device, the near end of a link is a port of that
 // device, named alone; in the list of every link, both ends are told in
 // full, each with its site. A link whose cabling is its physical path says
-// so under its medium: "through PB-B 13 › B.13", which leads to the jack.
+// so under its medium, step by step: "through PB-A 3 › R-01 › PB-B 3".
 const props = defineProps<{
     lines: LinkLine[];
-    media: Option[];
+    media: MediumOption[];
     statuses: Option[];
     canEdit: boolean;
     // The device whose page shows the table, if any.
@@ -80,15 +80,6 @@ const mediaOf = (line: LinkLine): string =>
             ),
         ),
     ].join(', ');
-
-// Where the jack of a cabled path is listed: the list of jacks of its
-// floor, at its line.
-const jackHref = (path: CabledPath): string =>
-    `${jacksIndex({ query: { floor: path.jack.floor_id } }).url}#jack-${path.jack.id}`;
-
-// The whole places of the panel and of the jack, for the tooltip.
-const placesOf = (path: CabledPath): string =>
-    `${path.panel_port.place} › ${path.panel_port.name} — ${path.jack.place} › ${path.jack.label}`;
 
 // Their statuses, each shown once.
 const statusesOf = (line: LinkLine): { status: StatusValue; label: string }[] =>
@@ -317,20 +308,14 @@ const confirmDeletion = (): void => {
                                 }}</span>
                                 <div
                                     v-if="link.path"
-                                    class="text-note"
+                                    class="text-note whitespace-normal"
                                     data-test="link-path"
                                 >
                                     <span class="text-muted-foreground">{{
                                         $t('through')
                                     }}</span>
                                     {{ ' ' }}
-                                    <Link
-                                        :href="jackHref(link.path)"
-                                        class="link font-mono"
-                                        :title="placesOf(link.path)"
-                                        >{{ link.path.panel_port.name }} ›
-                                        {{ link.path.jack.label }}</Link
-                                    >
+                                    <CabledSteps :steps="link.path.steps" />
                                 </div>
                             </td>
                             <td>

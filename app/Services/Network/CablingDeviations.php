@@ -9,22 +9,32 @@ use App\Enums\PortMode;
 use App\Enums\Status;
 use App\Models\IpAddress;
 use App\Models\Jack;
+use App\Models\PanelCord;
 use App\Models\PatchCord;
+use App\Models\PatchPanel;
 use App\Models\PatchPanelPort;
 use App\Models\Port;
 use App\Models\Room;
+use App\Models\Trunk;
 use App\Models\Vlan;
 
 /**
  * Where the cabling differs from what is declared around it: a cord between
  * a panel and a device kept in two different rooms; an active address
  * plugged into a jack that is not patched; an address, active or planned,
- * whose VLAN the port at the end of its jack does not carry. What a cabled
- * path tells about links is told by App\Services\Network\CablingMap.
+ * whose VLAN the port at the end of its jack does not carry; a trunk whose
+ * cable is not what the connector of its panels takes; a cord between two
+ * panels of two rooms, or of copper and of fibre. What a cabled path tells
+ * about links is told by App\Services\Network\CablingMap.
  *
  * Nothing here is stored and nothing is refused: each deviation only makes
  * an imperfection visible, with its reason in words. The methods work on
  * objects already read with what they say they need, and never query.
+ *
+ * The port at the end of a jack is the one its path leads to on the side of
+ * its panel, through the trunks and the cords between panels when the map of
+ * the cabled paths is given; without it, only the cord laid on the very
+ * panel of the jack is followed.
  *
  * The VLAN of an address is the VLAN of its subnet. The port at the end of
  * a jack carries it in access as its VLAN or its voice VLAN, in trunk as its
@@ -41,7 +51,7 @@ final class CablingDeviations
      * What a port of a panel must be loaded with, besides its panel with
      * the room of the panel: its jack with the addresses plugged into it,
      * each with the VLAN of its subnet, and its cord with the port at the
-     * other end.
+     * other end, of a device or of a panel.
      *
      * @var list<string>
      */
@@ -51,6 +61,7 @@ final class CablingDeviations
         'cord.port.member.room.floor.building',
         'cord.port.aggregate.portVlans.vlan.site',
         'cord.port.portVlans.vlan.site',
+        'panelCordEnd.cord.ends.panelPort.panel.room.floor.building',
     ];
 
     /**
@@ -93,7 +104,7 @@ final class CablingDeviations
      *
      * @return list<Deviation>
      */
-    public function ofPanelPort(PatchPanelPort $panelPort): array
+    public function ofPanelPort(PatchPanelPort $panelPort, ?CablingMap $map = null): array
     {
         $cord = $panelPort->cord;
         $jack = $panelPort->jack;
@@ -105,10 +116,14 @@ final class CablingDeviations
             $deviations = $this->ofCord($cord);
         }
 
+        if ($panelPort->panelCordEnd !== null) {
+            $deviations = [...$deviations, ...$this->ofPanelCord($panelPort->panelCordEnd->cord)];
+        }
+
         if ($jack !== null) {
             $jack->setRelation('panelPort', $panelPort);
 
-            $deviations = [...$deviations, ...$this->ofJackAddresses($jack)];
+            $deviations = [...$deviations, ...$this->ofJackAddresses($jack, $map)];
         }
 
         return $deviations;
@@ -120,9 +135,9 @@ final class CablingDeviations
      *
      * @return list<Deviation>
      */
-    public function ofJack(Jack $jack): array
+    public function ofJack(Jack $jack, ?CablingMap $map = null): array
     {
-        return $this->ofJackAddresses($jack);
+        return $this->ofJackAddresses($jack, $map);
     }
 
     /**
@@ -134,7 +149,7 @@ final class CablingDeviations
      *
      * @return list<Deviation>
      */
-    public function ofAddress(IpAddress $address): array
+    public function ofAddress(IpAddress $address, ?CablingMap $map = null): array
     {
         $jack = $address->jack;
 
@@ -142,7 +157,7 @@ final class CablingDeviations
             return [];
         }
 
-        $port = $jack->panelPort?->cord?->port;
+        $port = self::servedBy($jack, $map);
 
         if ($port === null) {
             return $address->status === Status::Active ? [$this->unpatched($jack)] : [];
@@ -155,32 +170,91 @@ final class CablingDeviations
 
     /**
      * The deviations of a port of a device: its cord leads to a panel in
-     * another room, or an address plugged into the jack of its panel port
-     * is of a VLAN it does not carry.
+     * another room, or an address plugged into the jack it serves is of a
+     * VLAN it does not carry.
      *
      * @return list<Deviation>
      */
-    public function ofPort(Port $port): array
+    public function ofPort(Port $port, ?CablingMap $map = null): array
     {
         $cord = $port->patchCord;
+        $deviations = [];
 
-        if ($cord === null) {
+        if ($cord !== null) {
+            $cord->setRelation('port', $port);
+            $deviations = $this->ofCord($cord);
+        }
+
+        foreach (self::jackServedBy($port, $map)->ipAddresses ?? [] as $address) {
+            $deviation = $this->vlanNotCarried($address, $port);
+
+            if ($deviation !== null) {
+                $deviations[] = $deviation;
+            }
+        }
+
+        return $deviations;
+    }
+
+    /**
+     * The port of a device that serves a jack.
+     */
+    private static function servedBy(Jack $jack, ?CablingMap $map): ?Port
+    {
+        return $map === null ? $jack->panelPort?->cord?->port : $map->servedBy($jack);
+    }
+
+    /**
+     * The jack a port of a device serves: the one on the very port of the
+     * panel it is patched to, as it was read with the port, or the one at
+     * the end of its path.
+     */
+    private static function jackServedBy(Port $port, ?CablingMap $map): ?Jack
+    {
+        $direct = $port->patchCord?->panelPort->jack;
+
+        if ($map === null) {
+            return $direct;
+        }
+
+        $jack = $map->fromPort($port)?->servedJack();
+
+        return $direct !== null && $jack?->id === $direct->id ? $direct : $jack;
+    }
+
+    /**
+     * A trunk whose cable is not what the connector of one of its panels
+     * takes, a fibre on RJ45 ports or copper on fibre ones: one deviation
+     * per panel, or the one of the panel given. A connector nothing is
+     * known of is not compared, nor is a trunk that is retired, only kept
+     * for the record.
+     *
+     * @return list<Deviation>
+     */
+    public function ofTrunk(Trunk $trunk, ?PatchPanel $on = null): array
+    {
+        if ($trunk->status === Status::Retired) {
             return [];
         }
 
-        $cord->setRelation('port', $port);
-        $jack = $cord->panelPort->jack;
+        $deviations = [];
 
-        $deviations = $this->ofCord($cord);
+        foreach ([$trunk->panelA, $trunk->panelB] as $panel) {
+            $takes = $panel->connector->family();
 
-        if ($jack !== null) {
-            foreach ($jack->ipAddresses as $address) {
-                $deviation = $this->vlanNotCarried($address, $port);
-
-                if ($deviation !== null) {
-                    $deviations[] = $deviation;
-                }
+            if (($on !== null && ! $panel->is($on)) || $takes === null || $takes === $trunk->medium->family()) {
+                continue;
             }
+
+            $deviations[] = $this->deviation(
+                DeviationKind::TrunkConnector,
+                __(':trunk in :medium, :panel in :connector', [
+                    'trunk' => $trunk->name,
+                    'medium' => $trunk->medium->inSentence(),
+                    'panel' => $panel->name,
+                    'connector' => $panel->connector->inSentence(),
+                ]),
+            );
         }
 
         return $deviations;
@@ -217,6 +291,47 @@ final class CablingDeviations
     }
 
     /**
+     * A cord between two panels: they are kept in two different rooms, or
+     * one takes copper and the other a fibre. Both are told from the port
+     * the cord was laid from, in the same words whichever panel is looked
+     * at. Its two ports must be loaded with their panels, each with its
+     * room, the floor and the building of the room.
+     *
+     * @return list<Deviation>
+     */
+    public function ofPanelCord(PanelCord $cord): array
+    {
+        $first = $cord->portAt(1)->panel;
+        $second = $cord->portAt(2)->panel;
+        $deviations = [];
+
+        if ($first->room_id !== $second->room_id) {
+            [$room, $opposite] = self::apart($first->room, $second->room);
+
+            $deviations[] = $this->deviation(
+                DeviationKind::PanelCordAcrossRooms,
+                __(':panel in :room, :other in :opposite', ['panel' => $first->name, 'room' => $room, 'other' => $second->name, 'opposite' => $opposite]),
+            );
+        }
+
+        $takes = [$first->connector->family(), $second->connector->family()];
+
+        if ($takes[0] !== null && $takes[1] !== null && $takes[0] !== $takes[1]) {
+            $deviations[] = $this->deviation(
+                DeviationKind::PanelCordConnectors,
+                __(':panel in :connector, :other in :opposite', [
+                    'panel' => $first->name,
+                    'connector' => $first->connector->inSentence(),
+                    'other' => $second->name,
+                    'opposite' => $second->connector->inSentence(),
+                ]),
+            );
+        }
+
+        return $deviations;
+    }
+
+    /**
      * Two rooms of a site named by their paths without what the two have in
      * common: the building when it is the same, then the floor when it is
      * the same too. "Local technique" and "Bureaux" on one floor;
@@ -250,9 +365,9 @@ final class CablingDeviations
      *
      * @return list<Deviation>
      */
-    private function ofJackAddresses(Jack $jack): array
+    private function ofJackAddresses(Jack $jack, ?CablingMap $map): array
     {
-        $port = $jack->panelPort?->cord?->port;
+        $port = self::servedBy($jack, $map);
 
         if ($port === null) {
             return $jack->ipAddresses->contains(fn (IpAddress $address): bool => $address->status === Status::Active)

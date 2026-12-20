@@ -72,10 +72,12 @@ const layOutAutomatically = async (page: Page): Promise<void> => {
     await expect(page.locator('[data-test="layout-bar"]')).toBeHidden();
 };
 
-// The points of the line of a link of a device, as drawn.
+// The points of the line of a link of a device, as drawn: a link drawn in
+// one line, which ends on the device itself. A cabled one is drawn element
+// by element, and its first line may end on a panel.
 const linkPoints = (page: Page, name: string): Promise<string | null> =>
     diagram(page)
-        .locator('[data-link]')
+        .locator('[data-link][data-segment="direct"]')
         .filter({ has: page.locator('title', { hasText: `${name} ›` }) })
         .first()
         .locator('polyline')

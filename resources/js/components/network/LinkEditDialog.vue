@@ -4,6 +4,7 @@ import { useForm } from '@inertiajs/vue3';
 import { watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
+import MediumFields from '@/components/network/MediumFields.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -17,7 +18,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { update } from '@/routes/links';
-import type { DeviceLink, Option } from '@/types';
+import type { DeviceLink, MediumOption, Option } from '@/types';
 
 // What a link is, apart from its ends: its medium, its status and its
 // description. Its two ports do not change: another port is another link.
@@ -25,7 +26,7 @@ const props = defineProps<{
     open: boolean;
     // The link to modify.
     link: DeviceLink | null;
-    media: Option[];
+    media: MediumOption[];
     statuses: Option[];
 }>();
 
@@ -35,10 +36,12 @@ const emit = defineEmits<{
 
 const form = useForm<{
     medium: string;
+    grade: string;
     status: string;
     description: string;
 }>({
     medium: '',
+    grade: '',
     status: 'active',
     description: '',
 });
@@ -52,6 +55,7 @@ watch(
 
         form.clearErrors();
         form.medium = props.link.medium ?? '';
+        form.grade = props.link.grade ?? '';
         form.status = props.link.status;
         form.description = props.link.description ?? '';
     },
@@ -92,27 +96,13 @@ const onOpenChange = (open: boolean): void => {
                 </DialogHeader>
 
                 <div class="grid gap-x-4 gap-y-5 sm:grid-cols-2">
-                    <div class="grid content-start gap-2">
-                        <Label for="link-edit-medium">{{ $t('Medium') }}</Label>
-                        <NativeSelect
-                            id="link-edit-medium"
-                            v-model="form.medium"
-                            name="medium"
-                            :aria-invalid="
-                                form.errors.medium ? 'true' : undefined
-                            "
-                        >
-                            <option value="">{{ $t('Not specified') }}</option>
-                            <option
-                                v-for="option in media"
-                                :key="option.value"
-                                :value="option.value"
-                            >
-                                {{ option.label }}
-                            </option>
-                        </NativeSelect>
-                        <InputError :message="form.errors.medium" />
-                    </div>
+                    <MediumFields
+                        id="link-edit"
+                        v-model:medium="form.medium"
+                        v-model:grade="form.grade"
+                        :media="media"
+                        :errors="form.errors"
+                    />
                     <div class="grid content-start gap-2">
                         <Label for="link-edit-status">{{ $t('Status') }}</Label>
                         <NativeSelect

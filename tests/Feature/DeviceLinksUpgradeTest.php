@@ -430,8 +430,8 @@ class DeviceLinksUpgradeTest extends TestCase
 
         $before = $this->everything();
 
-        $first = $this->link($ports, 'sw-serveurs/1/0/24', 'sw-coeur/1/0/1', ['medium' => 'direct_attach']);
-        $second = $this->link($ports, 'sw-serveurs/2/0/24', 'sw-coeur/1/0/2', ['medium' => 'direct_attach', 'status' => 'planned']);
+        $first = $this->link($ports, 'sw-serveurs/1/0/24', 'sw-coeur/1/0/1', ['medium' => 'dac']);
+        $second = $this->link($ports, 'sw-serveurs/2/0/24', 'sw-coeur/1/0/2', ['medium' => 'dac', 'status' => 'planned']);
         // A link between two sites would be written the same way: nothing
         // in the tables knows of sites.
         $this->link($ports, 'fw-siege/port1', 'sw-coeur/1/0/24', ['description' => 'Uplink of the firewall']);

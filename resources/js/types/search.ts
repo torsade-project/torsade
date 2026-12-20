@@ -26,6 +26,7 @@ export type SearchResultType =
     | 'port'
     | 'jack'
     | 'panel'
+    | 'trunk'
     | 'template';
 
 export type SearchItem = {
@@ -55,6 +56,7 @@ export type SearchGroupKey =
     | 'ports'
     | 'jacks'
     | 'panels'
+    | 'trunks'
     | 'templates';
 
 export type SearchGroup = {

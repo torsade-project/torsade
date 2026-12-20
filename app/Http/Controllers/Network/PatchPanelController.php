@@ -16,6 +16,7 @@ use App\Models\PatchPanel;
 use App\Models\PatchPanelPort;
 use App\Models\Port;
 use App\Models\Room;
+use App\Models\Trunk;
 use App\Services\Network\CabledPaths;
 use App\Services\Network\CablingDeviations;
 use App\Services\Network\Links;
@@ -36,36 +37,54 @@ class PatchPanelController extends Controller
 {
     /**
      * A panel: where it is, its ports drawn as on the panel itself, and for
-     * each port its jack and its cord.
+     * each port its jack or the link of its trunk, and its cord.
      *
      * The number of queries does not depend on the number of ports.
      */
     public function show(PatchPanelShowRequest $request, PatchPanel $patchPanel, CablingDeviations $cabling, CabledPaths $paths): Response
     {
-        $patchPanel->load('room.floor.building.site')->loadCount(['ports as occupied_count' => fn ($query) => $query->where(fn ($query) => $query->has('jack')->orHas('cord'))]);
+        $patchPanel->load('room.floor.building.site')->loadCount(['ports as occupied_count' => fn ($query) => $query->occupied()]);
 
         $ports = $patchPanel->ports()
-            ->with(['jack.floor.building', ...CablingDeviations::PANEL_PORT])
+            ->with(['jack.floor.building', ...NetworkPresenter::PANEL_PORT_TRUNK, ...CablingDeviations::PANEL_PORT])
             ->get();
 
         foreach ($ports as $port) {
             $port->setRelation('panel', $patchPanel);
         }
 
-        // What the cabled paths tell about the jacks of its ports.
+        // What the cabled paths tell about its ports and their jacks.
         $map = $paths->of([$patchPanel->siteId()]);
 
         return Inertia::render('patch-panels/Show', [
             'panel' => NetworkPresenter::patchPanel($patchPanel),
+            // How the trunks that end on the panel differ from what its
+            // connector takes.
+            'deviations' => Trunk::query()
+                ->where(fn (Builder $query) => $query->where('panel_a_id', $patchPanel->id)->orWhere('panel_b_id', $patchPanel->id))
+                ->with(['panelA', 'panelB'])
+                ->get()
+                ->sortBy(fn (Trunk $trunk): string => $trunk->name, SORT_NATURAL | SORT_FLAG_CASE)
+                ->flatMap(fn (Trunk $trunk): array => $cabling->ofTrunk($trunk, $patchPanel))
+                ->values(),
             // Each port with how its cabling differs from what is
             // declared around it.
             'ports' => $ports->map(fn (PatchPanelPort $port): array => NetworkPresenter::panelPort($port, [
-                ...$cabling->ofPanelPort($port),
+                ...$cabling->ofPanelPort($port, $map),
                 ...($port->jack === null ? [] : $map->ofJack($port->jack)),
+                ...$map->ofPanelPort($port),
             ])),
             // What the window of a panel chooses among.
             'connectors' => PanelConnector::options(),
             'statuses' => Status::options(),
+            // What the window "Lay a trunk" chooses among, this panel being
+            // its first one.
+            ...TrunkController::windowOptions(),
+            // The panels of the site, for that window and for the window
+            // "Patch to a panel"; then the ports of the one chosen there,
+            // each with what is at its front.
+            'sitePanels' => Inertia::optional(fn (): array => TrunkController::panelGroups($patchPanel->siteId())),
+            'oppositeFronts' => Inertia::optional(fn (): array => $request->oppositePanel() === null ? [] : self::fronts($request->oppositePanel(), $patchPanel->siteId())),
             // The jacks of the site of the panel that are not cabled yet,
             // on any of its floors: what one of its ports can be cabled to,
             // by building and floor.
@@ -84,6 +103,39 @@ class PatchPanelController extends Controller
             // for when it chooses one.
             'devicePorts' => Inertia::optional(fn (): array => $request->device() === null ? [] : self::devicePorts($request->device(), $patchPanel->siteId())),
         ]);
+    }
+
+    /**
+     * The ports of a panel of a site by number, each with what it is
+     * patched to at its front: a port of a device, a port of a panel, or
+     * nothing. No port for a panel of another site.
+     *
+     * @return list<array{number: int, cord: string|null}>
+     */
+    private static function fronts(int $panelId, int $siteId): array
+    {
+        return array_values(
+            PatchPanelPort::query()
+                ->where('patch_panel_id', $panelId)
+                ->whereHas('panel.room.floor.building', fn (Builder $query) => $query->where('site_id', $siteId))
+                ->with(['cord.port.device', 'panelCordEnd.cord.ends.panelPort.panel'])
+                ->orderBy('number')
+                ->get()
+                ->map(function (PatchPanelPort $port): array {
+                    $device = $port->cord?->port;
+                    $end = $port->panelCordEnd;
+
+                    return [
+                        'number' => $port->number,
+                        'cord' => match (true) {
+                            $device !== null => $device->device->name.' '.$device->name,
+                            $end !== null => $end->cord->portAt($end->end === 1 ? 2 : 1)->name(),
+                            default => null,
+                        },
+                    ];
+                })
+                ->all(),
+        );
     }
 
     /**

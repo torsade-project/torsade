@@ -68,6 +68,7 @@ final class DemoData
         private readonly PortAggregates $aggregates,
         private readonly Links $links,
         private readonly PatchPanels $patchPanels,
+        private readonly Trunks $trunks,
         private readonly Jacks $jacks,
         private readonly PatchCords $cords,
         private readonly JackCords $jackCords,
@@ -94,7 +95,7 @@ final class DemoData
     /**
      * Create the whole demonstration network, or nothing.
      *
-     * @return array{sites: int, catalog_vlans: int, address_blocks: int, addressing_rules: int, vlans: int, subnets: int, ip_ranges: int, ip_addresses: int, buildings: int, floors: int, rooms: int, devices: int, device_templates: int, device_members: int, ports: int, port_aggregates: int, links: int, patch_panels: int, jacks: int, patch_cords: int, jack_cords: int, diagram_positions: int}
+     * @return array{sites: int, catalog_vlans: int, address_blocks: int, addressing_rules: int, vlans: int, subnets: int, ip_ranges: int, ip_addresses: int, buildings: int, floors: int, rooms: int, devices: int, device_templates: int, device_members: int, ports: int, port_aggregates: int, links: int, patch_panels: int, trunks: int, jacks: int, patch_cords: int, jack_cords: int, diagram_positions: int}
      */
     public function create(Actor $actor): array
     {
@@ -103,7 +104,7 @@ final class DemoData
                 'sites' => 0, 'catalog_vlans' => 0, 'address_blocks' => 0, 'addressing_rules' => 0, 'vlans' => 0, 'subnets' => 0, 'ip_ranges' => 0, 'ip_addresses' => 0,
                 'buildings' => 0, 'floors' => 0, 'rooms' => 0, 'devices' => 0,
                 'device_templates' => 0, 'device_members' => 0, 'ports' => 0, 'port_aggregates' => 0, 'links' => 0,
-                'patch_panels' => 0, 'jacks' => 0, 'patch_cords' => 0, 'jack_cords' => 0, 'diagram_positions' => 0,
+                'patch_panels' => 0, 'trunks' => 0, 'jacks' => 0, 'patch_cords' => 0, 'jack_cords' => 0, 'diagram_positions' => 0,
             ];
 
             // The standard of the organisation first: its VLAN catalogue
@@ -360,20 +361,23 @@ final class DemoData
                 $byName = [...$byName, ...$devicesOfSite];
             }
 
-            foreach ($this->linkPlans() as [$from, $names, $to, $facing, $medium, $status, $description]) {
+            foreach ($this->linkPlans() as $plan) {
+                [$from, $names, $to, $facing, $medium, $status, $description] = $plan;
+
                 $counts['links'] += $this->links->create(
                     $byName[$from],
                     array_map(fn (string $name): int => $portIds[$from][$name], $names),
                     $byName[$to]->id,
                     array_map(fn (string $name): int => $portIds[$to][$name], $facing),
-                    ['medium' => $medium, 'status' => $status, 'description' => $description],
+                    ['medium' => $medium, 'grade' => $plan[7] ?? null, 'status' => $status, 'description' => $description],
                     $actor,
                 );
             }
 
-            // The cabling: the patch panels of the rooms, then the wall
-            // jacks of each floor labelled as series and cabled to a panel,
-            // then the cords from the panels to the switches.
+            // The cabling: the patch panels of the rooms and the trunks
+            // between them, then the wall jacks of each floor labelled as
+            // series and cabled to a panel, then the cords from the panels
+            // to the switches.
             $panels = [];
 
             foreach ($this->panelPlans() as $siteName => $panelPlans) {
@@ -387,6 +391,25 @@ final class DemoData
                         'description' => $description,
                     ], $actor);
                     $counts['patch_panels']++;
+                }
+            }
+
+            foreach ($this->trunkPlans() as [$siteName, $name, $first, $second, $medium, $grade, $capacity, $length, $description, $series]) {
+                $trunk = $this->trunks->create([
+                    'name' => $name,
+                    'panel_a_id' => $panels[$siteName][$first]->id,
+                    'panel_b_id' => $panels[$siteName][$second]->id,
+                    'medium' => $medium,
+                    'grade' => $grade,
+                    'capacity' => $capacity,
+                    'length_m' => $length,
+                    'status' => 'active',
+                    'description' => $description,
+                ], $actor);
+                $counts['trunks']++;
+
+                foreach ($series as [$firstPort, $quantity]) {
+                    $this->trunks->addLinks($trunk, $firstPort, $firstPort, $quantity, $actor);
                 }
             }
 
@@ -575,7 +598,7 @@ final class DemoData
      * Add the ranges and the addresses of a subnet.
      *
      * @param  array<string, mixed>  $plan
-     * @param  array{sites: int, catalog_vlans: int, address_blocks: int, addressing_rules: int, vlans: int, subnets: int, ip_ranges: int, ip_addresses: int, buildings: int, floors: int, rooms: int, devices: int, device_templates: int, device_members: int, ports: int, port_aggregates: int, links: int, patch_panels: int, jacks: int, patch_cords: int, jack_cords: int, diagram_positions: int}  $counts
+     * @param  array{sites: int, catalog_vlans: int, address_blocks: int, addressing_rules: int, vlans: int, subnets: int, ip_ranges: int, ip_addresses: int, buildings: int, floors: int, rooms: int, devices: int, device_templates: int, device_members: int, ports: int, port_aggregates: int, links: int, patch_panels: int, trunks: int, jacks: int, patch_cords: int, jack_cords: int, diagram_positions: int}  $counts
      */
     private function fill(Subnet $subnet, array $plan, Actor $actor, array &$counts): void
     {
@@ -1366,7 +1389,7 @@ final class DemoData
      * Two of them differ at their two ends on purpose, and say so in their
      * description: a VLAN one side does not tag, and two native VLANs.
      *
-     * @return list<array{0: string, 1: list<string>, 2: string, 3: list<string>, 4: string|null, 5: string, 6: string|null}>
+     * @return list<array{0: string, 1: list<string>, 2: string, 3: list<string>, 4: string|null, 5: string, 6: string|null, 7?: string}>
      */
     private function linkPlans(): array
     {
@@ -1374,12 +1397,13 @@ final class DemoData
             // The firewall, to each of the two core switches.
             ['fw-siege', ['port2'], 'sw-coeur-01', ['1/0/1'], 'copper', 'active', null],
             ['fw-siege', ['port4'], 'sw-coeur-02', ['1/0/1'], 'copper', 'active', null],
-            ['sw-coeur-01', ['1/1/4'], 'sw-coeur-02', ['1/1/4'], 'direct_attach', 'active', 'sw-coeur-02 a gardé l\'ancien VLAN 5 comme VLAN natif : écart conservé pour la démonstration.'],
+            ['sw-coeur-01', ['1/1/4'], 'sw-coeur-02', ['1/1/4'], 'dac', 'active', 'sw-coeur-02 a gardé l\'ancien VLAN 5 comme VLAN natif : écart conservé pour la démonstration.'],
             // The stack, by a link from each of its members: its
             // aggregate faces the one of the core switch.
-            ['sw-serveurs', ['1/1/1', '2/1/1'], 'sw-coeur-01', ['1/1/1', '1/1/2'], 'direct_attach', 'active', null],
-            // The uplinks of the floors.
-            ['sw-etage-1', ['1/1/1'], 'sw-coeur-01', ['1/1/3'], 'fiber_multimode', 'active', null],
+            ['sw-serveurs', ['1/1/1', '2/1/1'], 'sw-coeur-01', ['1/1/1', '1/1/2'], 'dac', 'active', null],
+            // The uplinks of the floors. The first one goes through the
+            // trunk between the two rooms, of the same grade.
+            ['sw-etage-1', ['1/1/1'], 'sw-coeur-01', ['1/1/3'], 'fiber_multimode', 'active', null, 'om4'],
             ['sw-etage-2', ['1/1/1'], 'sw-coeur-02', ['1/1/1'], 'fiber_multimode', 'active', 'Le VLAN 40 des invités n\'est pas étiqueté côté sw-coeur-02 : écart conservé pour la démonstration.'],
             ['sw-etage-1', ['1/1/2'], 'sw-coeur-02', ['1/1/2'], 'fiber_multimode', 'planned', 'Second lien montant du 1er étage : fibre à tirer.'],
             // The access points and the switch of the meeting room, each
@@ -1437,7 +1461,8 @@ final class DemoData
      * The patch panels of each site: the room that keeps it, its name, its
      * number of ports, its connector, its category and its description. A
      * panel in each technical room, the switch of the floor next to it, and
-     * a fibre panel for the risers of the head office.
+     * two fibre panels for the risers of the head office: one in the
+     * technical room, one on the first floor.
      *
      * @return array<string, list<array{0: string, 1: string, 2: int, 3: string, 4: string|null, 5: string}>>
      */
@@ -1448,11 +1473,30 @@ final class DemoData
                 ['Rez-de-chaussée › Local technique', 'PB-A', 24, 'rj45', '6A', 'Panneau cuivre de la baie : les prises du rez-de-chaussée.'],
                 ['Rez-de-chaussée › Local technique', 'PB-FO', 12, 'lc', null, 'Panneau fibre de la baie : les rocades vers les étages, sans prise.'],
                 ['1er étage › Placard technique', 'PB-B', 24, 'rj45', '6A', 'Panneau de la baie murale du sous-répartiteur : les prises du 1er étage.'],
+                ['1er étage › Placard technique', 'PB-FO-1', 12, 'lc', null, 'Panneau fibre de la baie murale du sous-répartiteur : l\'arrivée de la rocade R-01.'],
                 ['2e étage › Placard technique', 'PB-C', 24, 'rj45', '6A', 'Panneau de la baie murale du sous-répartiteur : les prises du 2e étage.'],
             ],
             'Atelier' => [
                 ['Rez-de-chaussée › Local technique', 'PB-A', 24, 'rj45', '6', 'Panneau de la baie murale : les prises de la mezzanine et du hall.'],
             ],
+        ];
+    }
+
+    /**
+     * The trunks: the site, the name, the two panels, the type of cable and
+     * its grade, how many strands, its length, its description, and its
+     * links as series, each of a first port, the same on both panels, and of
+     * a number of ports.
+     *
+     * The ports 2 and 3 of the fibre panel of the technical room are left
+     * out: they go to other fibres, whose trunks are not documented.
+     *
+     * @return list<array{0: string, 1: string, 2: string, 3: string, 4: string, 5: string|null, 6: int|null, 7: int|null, 8: string, 9: list<array{0: int, 1: int}>}>
+     */
+    private function trunkPlans(): array
+    {
+        return [
+            ['Siège', 'R-01', 'PB-FO', 'PB-FO-1', 'fiber_multimode', 'om4', 12, 35, 'Montée du local technique au placard du 1er étage : douze brins, dont huit raccordés.', [[1, 1], [4, 3]]],
         ];
     }
 
@@ -1510,9 +1554,11 @@ final class DemoData
             ['Siège', 'PB-C', 9, 9, 'sw-etage-2', '1/0/14', 'Bleu', null],
             // The risers: fibres of the panel of the technical room, patched
             // to the uplinks of the core switches. No jack is at the other
-            // end: they carry links.
-            ['Siège', 'PB-FO', 1, 1, 'sw-coeur-01', '1/1/3', 'Turquoise', 'Rocade vers sw-etage-1'],
-            ['Siège', 'PB-FO', 2, 3, 'sw-coeur-02', '1/1/1', 'Turquoise', 'Rocades vers sw-etage-2 et sw-etage-1'],
+            // end: they carry links. The first one is patched at both ends
+            // of its trunk: it is the path of the uplink of the first floor.
+            ['Siège', 'PB-FO', 1, 1, 'sw-coeur-01', '1/1/3', 'Turquoise', 'Vers sw-etage-1, par la rocade R-01'],
+            ['Siège', 'PB-FO', 2, 3, 'sw-coeur-02', '1/1/1', 'Turquoise', 'Vers sw-etage-2 et sw-etage-1 : rocades pas encore documentées'],
+            ['Siège', 'PB-FO-1', 1, 1, 'sw-etage-1', '1/1/1', 'Turquoise', 'Vers sw-coeur-01, par la rocade R-01'],
             ['Siège', 'PB-A', 24, 24, 'sw-etage-1', '1/0/20', 'Rouge', 'Cordon de dépannage tiré du local technique du rez-de-chaussée jusqu\'au switch du 1er étage, rangé dans le local technique de son étage : écart « cordon entre deux locaux » conservé pour la démonstration.'],
             ['Atelier', 'PB-A', 1, 10, 'sw-atelier-01', '1/0/1', 'Gris', null],
         ];

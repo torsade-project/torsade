@@ -9,6 +9,7 @@ use App\Enums\DeviceType;
 use App\Enums\PanelConnector;
 use App\Enums\PortMode;
 use App\Enums\Status;
+use App\Models\Activity;
 use App\Models\Building;
 use App\Models\Device;
 use App\Models\DeviceMember;
@@ -25,8 +26,10 @@ use App\Models\User;
 use App\Models\Vlan;
 use Database\Factories\PatchCordFactory;
 use Database\Factories\PortFactory;
+use Illuminate\Database\QueryException;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
+use PDOException;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -173,7 +176,7 @@ class PatchPanelTest extends NetworkTestCase
         $this->assertRefused($this->create(['port_count' => 0]), 'port_count');
         $this->assertRefused($this->create(['port_count' => 97]), 'port_count');
         $this->assertRefused($this->create(['port_count' => 'vingt']), 'port_count');
-        $this->assertRefused($this->create(['connector' => 'st']), 'connector');
+        $this->assertRefused($this->create(['connector' => 'fc']), 'connector');
         $this->assertRefused($this->create(['category' => str_repeat('a', 17)]), 'category');
         $this->assertRefused($this->create(['status' => 'broken']), 'status');
         $this->assertRefused($this->create(['description' => str_repeat('a', 1001)]), 'description');
@@ -184,13 +187,13 @@ class PatchPanelTest extends NetworkTestCase
         // At the limits, a panel is accepted, with each connector.
         $this->create(['name' => str_repeat('a', 64), 'port_count' => 96, 'category' => str_repeat('b', 16), 'description' => str_repeat('c', 1000)])->assertSessionHasNoErrors();
 
-        foreach (['lc', 'sc', 'other'] as $index => $connector) {
+        foreach (['lc', 'sc', 'st', 'mpo', 'other'] as $index => $connector) {
             $this->create(['name' => 'PB-'.$index, 'port_count' => 1, 'connector' => $connector, 'category' => ''])->assertSessionHasNoErrors();
         }
 
-        $this->assertSame([96, 1, 1, 1], PatchPanel::query()->orderBy('id')->pluck('port_count')->all());
+        $this->assertSame([96, 1, 1, 1, 1, 1], PatchPanel::query()->orderBy('id')->pluck('port_count')->all());
         $this->assertNull(PatchPanel::query()->where('name', 'PB-0')->value('category'));
-        $this->assertDatabaseCount('patch_panel_ports', 99);
+        $this->assertDatabaseCount('patch_panel_ports', 101);
     }
 
     public function test_the_name_of_a_panel_is_unique_within_its_room_whatever_its_case(): void
@@ -317,6 +320,52 @@ class PatchPanelTest extends NetworkTestCase
         $this->assertSame(24, ($deleted->attribute_changes?->toArray() ?? [])['old']['port_count']);
     }
 
+    /**
+     * Make the database give up the entry of the activity log of an event a
+     * number of times, as it does for one of two writes that cross.
+     *
+     * @return \Closure(): int How many times it did.
+     */
+    private function crossing(ActivityEvent $event, int $times): \Closure
+    {
+        $given = 0;
+
+        Activity::creating(function (Activity $entry) use (&$given, $event, $times): void {
+            if ($given < $times && $entry->event === $event->value) {
+                $given++;
+
+                throw new QueryException('mariadb', 'select * from trunk_link_ends for update', [], new PDOException('SQLSTATE[HY000]: General error: 1020 Record has changed since last read in table \'trunk_link_ends\'; try restarting transaction'));
+            }
+        });
+
+        return function () use (&$given): int {
+            return $given;
+        };
+    }
+
+    public function test_a_change_or_a_deletion_given_up_for_a_crossing_write_is_replayed_then_told_in_words(): void
+    {
+        $panel = PatchPanel::factory()->create(['room_id' => $this->rack->id, 'name' => 'PB-A', 'port_count' => 24]);
+        $told = "L'enregistrement a croisé une autre modification : réessayez.";
+        $delete = fn (): TestResponse => $this->actingAs($this->editor)->delete(route('patch-panels.destroy', $panel));
+
+        // Twice given up, then written, once.
+        $changes = $this->crossing(ActivityEvent::PatchPanelUpdated, 2);
+
+        $this->update($panel, ['port_count' => 12])->assertSessionHasNoErrors();
+
+        $this->assertSame([2, 12, 12, 1], [$changes(), $panel->refresh()->port_count, $panel->ports()->count(), $this->countEntries(ActivityEvent::PatchPanelUpdated)]);
+
+        // Given up at every attempt: a message, and nothing changed.
+        $this->crossing(ActivityEvent::PatchPanelUpdated, PHP_INT_MAX);
+        $this->crossing(ActivityEvent::PatchPanelDeleted, PHP_INT_MAX);
+
+        $this->assertRefused($this->update($panel, ['port_count' => 6]), 'port_count', $told);
+        $this->assertRefused($delete(), 'panel', $told);
+
+        $this->assertSame([12, 12], [$panel->refresh()->port_count, $panel->ports()->count()]);
+    }
+
     public function test_a_room_that_holds_a_panel_is_not_deleted(): void
     {
         $panel = PatchPanel::factory()->create(['room_id' => $this->rack->id]);
@@ -372,7 +421,7 @@ class PatchPanelTest extends NetworkTestCase
                     'status' => 'active', 'status_label' => 'Actif', 'description' => null,
                 ])
                 ->where('places.0.floors.1.rooms', [])
-                ->has('panelConnectors', 4));
+                ->has('panelConnectors', 6));
     }
 
     public function test_the_page_of_a_panel_lists_its_ports_with_their_jack_and_their_cord(): void
@@ -422,7 +471,7 @@ class PatchPanelTest extends NetworkTestCase
                 ->where('ports.2.cord.configuration', 'via Po1 : Trunk : 10')
                 ->where('ports.3.jack', null)
                 ->where('ports.3.cord', null)
-                ->has('connectors', 4)
+                ->has('connectors', 6)
                 ->has('statuses', 3));
 
         $this->actingAs($this->reader())->get(route('patch-panels.show', 999999))->assertNotFound();

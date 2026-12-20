@@ -25,6 +25,7 @@ const SCREENS = [
     '/devices',
     '/devices/create',
     '/links',
+    '/trunks',
     '/diagrams/physical',
     '/jacks',
     '/device-templates',
@@ -371,6 +372,45 @@ test.describe('the cabling on a screen 1280 pixels wide', () => {
 
         await holds(page, 'Ports', 'panel-port-row');
     });
+
+    test('the trunks, the links of a trunk and the panel where it ends hold in their frames, whole paths included', async ({
+        page,
+        logIn,
+    }) => {
+        await logIn('editor');
+        await page.goto('/trunks');
+
+        for (const [name, next] of [
+            ['Rocades', 'R-01'],
+            ['Liens', 'PB-FO-1'],
+            ['Ports', null],
+        ] as const) {
+            const table = page.getByRole('table', { name, exact: true });
+
+            await expect(table).toBeVisible();
+            await settled(page);
+
+            const { needed, available } = await table
+                .locator('xpath=ancestor::div[1]')
+                .evaluate((element) => ({
+                    needed: element.scrollWidth,
+                    available: element.clientWidth,
+                }));
+
+            expect(needed, name).toBeLessThanOrEqual(available);
+            expect(await sideways(page), name).toEqual({
+                pageScrolls: false,
+                cutOff: [],
+            });
+
+            if (next !== null) {
+                await page
+                    .getByRole('link', { name: next, exact: true })
+                    .first()
+                    .click();
+            }
+        }
+    });
 });
 
 // The windows of a cord on a telephone: nothing goes past the screen, and
@@ -525,13 +565,15 @@ for (const width of WIDTHS) {
             }
 
             // The pages of one object, reached from their lists: a site,
-            // an entry of the catalogue, a block and a device.
+            // an entry of the catalogue, a block, a device and a trunk.
             for (const [list, link, heading] of [
                 ['/sites', 'Siège', 'Site Siège'],
                 ['/catalog-vlans', 'Bureautique', /Entrée 10 — Bureautique/],
                 ['/address-blocks', '10.10.0.0/16', '10.10.0.0/16'],
                 // A stack, with its members, its aggregates and its ports.
                 ['/devices', 'sw-serveurs', 'sw-serveurs'],
+                // A trunk, with its links and the path through each.
+                ['/trunks', 'R-01', /R-01/],
             ] as const) {
                 await page.goto(list);
                 await page

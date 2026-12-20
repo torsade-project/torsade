@@ -41,6 +41,7 @@ import type {
     LinkDraft,
     LinkLine,
     MemberLimits,
+    MediumOption,
     OppositePorts,
     Option,
     Place,
@@ -81,7 +82,7 @@ const props = defineProps<{
     linkDraft: LinkDraft | null;
     // Its links with other devices, the aggregated ones as one line each.
     links: LinkLine[];
-    linkMedia: Option[];
+    linkMedia: MediumOption[];
     // What differs about its links and its aggregates, object by object.
     linkDeviations: LinkDeviationItem[];
     // The VLANs its ports can carry: those of its site first, then those

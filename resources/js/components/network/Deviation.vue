@@ -7,6 +7,7 @@ import { toast } from 'vue-sonner';
 import { trans } from '@/lib/i18n';
 import { show as showDevice } from '@/routes/devices';
 import { store as plugCord } from '@/routes/jack-cords';
+import { store as patchCord } from '@/routes/patch-cords';
 import type { Deviation } from '@/types';
 
 // Where what is documented differs from the standard of the organisation:
@@ -30,29 +31,42 @@ withDefaults(
 const page = usePage();
 const canAct = computed<boolean>(() => page.props.auth.can.editNetwork);
 
-// The port in front of a link plugged into the jack its own port is
-// patched to, at once: the page then tells the cabling of the link.
-const plugging = ref<boolean>(false);
+// The port in front of a link given the cord its cabling lacks, at once: the
+// page then tells the cabling of the link.
+const laying = ref<boolean>(false);
 
-const plug = (jack: number, port: number): void => {
-    router.post(
-        plugCord().url,
-        { jack_id: jack, port_id: port },
-        {
-            preserveScroll: true,
-            onStart: () => {
-                plugging.value = true;
-            },
-            onFinish: () => {
-                plugging.value = false;
-            },
-            onError: (errors) =>
-                toast.error(
-                    Object.values(errors)[0] ?? trans('Something went wrong.'),
-                ),
+const lay = (url: string, data: Record<string, number | number[]>): void => {
+    router.post(url, data, {
+        preserveScroll: true,
+        onStart: () => {
+            laying.value = true;
         },
-    );
+        onFinish: () => {
+            laying.value = false;
+        },
+        onError: (errors) =>
+            toast.error(
+                Object.values(errors)[0] ?? trans('Something went wrong.'),
+            ),
+    });
 };
+
+// Into the jack where the path stops.
+const plug = (jack: number, port: number): void =>
+    lay(plugCord().url, { jack_id: jack, port_id: port });
+
+// To the port of the panel where it stops.
+const patch = (
+    panel: number,
+    panelPort: number,
+    device: number,
+    port: number,
+): void =>
+    lay(patchCord(panel).url, {
+        panel_port_ids: [panelPort],
+        device_id: device,
+        port_id: port,
+    });
 </script>
 
 <template>
@@ -116,7 +130,7 @@ const plug = (jack: number, port: number): void => {
                     v-else-if="canAct && deviation.action?.type === 'plug'"
                     type="button"
                     class="link ml-1.5 font-medium whitespace-nowrap"
-                    :disabled="plugging"
+                    :disabled="laying"
                     data-test="plug-linked-port"
                     @click="
                         deviation.action?.type === 'plug' &&
@@ -124,6 +138,26 @@ const plug = (jack: number, port: number): void => {
                     "
                 >
                     {{ $t('Plug') }}
+                </button>
+                <!-- The port in front of the link, patched to the port of a
+                     panel where its cabling stops. -->
+                <button
+                    v-else-if="canAct && deviation.action?.type === 'patch'"
+                    type="button"
+                    class="link ml-1.5 font-medium whitespace-nowrap"
+                    :disabled="laying"
+                    data-test="patch-linked-port"
+                    @click="
+                        deviation.action?.type === 'patch' &&
+                        patch(
+                            deviation.action.panel,
+                            deviation.action.panel_port,
+                            deviation.action.device,
+                            deviation.action.port,
+                        )
+                    "
+                >
+                    {{ $t('Patch (verb)') }}
                 </button>
             </span>
         </li>

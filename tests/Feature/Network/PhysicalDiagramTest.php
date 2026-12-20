@@ -241,8 +241,8 @@ class PhysicalDiagramTest extends NetworkTestCase
         }
 
         // Its two links, from either end; and a third link of its own.
-        $this->link('sw-serveurs', '1/0/6', 'sw-coeur', '1/0/5', ['medium' => LinkMedium::DirectAttach]);
-        $this->link('sw-coeur', '1/0/6', 'sw-serveurs', '2/0/6', ['medium' => LinkMedium::DirectAttach]);
+        $this->link('sw-serveurs', '1/0/6', 'sw-coeur', '1/0/5', ['medium' => LinkMedium::Dac]);
+        $this->link('sw-coeur', '1/0/6', 'sw-serveurs', '2/0/6', ['medium' => LinkMedium::Dac]);
         $this->link('sw-serveurs', '1/0/1', 'sw-coeur', '1/0/1');
 
         $diagram = $this->diagram();
@@ -256,7 +256,7 @@ class PhysicalDiagramTest extends NetworkTestCase
         $this->assertSame('aggregate-'.$stack->id, $aggregated['source_port'] === 'aggregate-'.$stack->id ? $aggregated['source_port'] : $aggregated['target_port']);
         $this->assertSame(['1/0/1', 'Po1'], array_column($devices['sw-serveurs']['ports'], 'name'));
         $this->assertSame(['1/0/1', 'Po2'], array_column($devices['sw-coeur']['ports'], 'name'));
-        $this->assertSame(['direct_attach', false], [$aggregated['medium'], $aggregated['fibre']]);
+        $this->assertSame(['dac', false], [$aggregated['medium'], $aggregated['fibre']]);
 
         // Read from the one that has the more links: both have two.
         $this->assertSame('sw-coeur › Po2 → sw-serveurs › Po1', $aggregated['ends'][0].' → '.$aggregated['ends'][1]);

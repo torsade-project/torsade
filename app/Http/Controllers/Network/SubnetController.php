@@ -23,6 +23,7 @@ use App\Models\Site;
 use App\Models\Subnet;
 use App\Models\Vlan;
 use App\Services\Network\AddressPlan;
+use App\Services\Network\CabledPaths;
 use App\Services\Network\Deviations;
 use App\Services\Network\StandardBreakdown;
 use App\Services\Network\Subnets;
@@ -115,12 +116,25 @@ class SubnetController extends Controller
      * The working screen of a subnet: its header, its ranges, its addresses
      * and what is left free.
      */
-    public function show(SubnetShowRequest $request, Subnet $subnet, Subnets $subnets, AddressPlan $plan, Deviations $deviations, StandardBreakdown $breakdown): Response
+    public function show(SubnetShowRequest $request, Subnet $subnet, Subnets $subnets, AddressPlan $plan, Deviations $deviations, StandardBreakdown $breakdown, CabledPaths $paths): Response
     {
         $subnet->load(['vlan.site', 'site'])->loadCount('ipAddresses');
 
         $free = $subnets->freeIntervals($subnet);
         $scheme = $deviations->scheme();
+
+        $addresses = $subnet->ipAddresses()
+            ->with([
+                'device.site',
+                'device.carriedByPorts' => fn ($query) => $query->where('port_vlans.vlan_id', $subnet->vlan_id),
+                'device.carriedByAggregates' => fn ($query) => $query->where('port_vlans.vlan_id', $subnet->vlan_id),
+                ...NetworkPresenter::ADDRESS_JACK,
+            ])
+            ->orderBy('address')
+            ->get();
+
+        // Where the jacks of its addresses lead, through the panels.
+        $map = $paths->around($addresses->pluck('jack'));
 
         return Inertia::render('subnets/Show', [
             'subnet' => NetworkPresenter::subnet($subnet),
@@ -141,20 +155,12 @@ class SubnetController extends Controller
             // whether that device is on another site than the subnet, or
             // carries its VLAN, and the jack it is plugged into with the path
             // of that jack.
-            'addresses' => $subnet->ipAddresses()
-                ->with([
-                    'device.site',
-                    'device.carriedByPorts' => fn ($query) => $query->where('port_vlans.vlan_id', $subnet->vlan_id),
-                    'device.carriedByAggregates' => fn ($query) => $query->where('port_vlans.vlan_id', $subnet->vlan_id),
-                    ...NetworkPresenter::ADDRESS_JACK,
-                ])
-                ->orderBy('address')
-                ->get()
-                ->map(fn (IpAddress $address): array => NetworkPresenter::ipAddress(
-                    $address->setRelation('subnet', $subnet),
-                    $subnet->gateway,
-                    $deviations,
-                )),
+            'addresses' => $addresses->map(fn (IpAddress $address): array => NetworkPresenter::ipAddress(
+                $address->setRelation('subnet', $subnet),
+                $subnet->gateway,
+                $deviations,
+                $map,
+            )),
             // What the window of an address offers as its device: every
             // device, the page showing those of the site of the subnet
             // first.

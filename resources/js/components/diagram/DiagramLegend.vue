@@ -5,7 +5,8 @@ import { TriangleAlert } from '@lucide/vue';
 // What the shapes of the physical diagram mean, drawn the same way: a
 // device, planned or of another site, an end device, a patch panel, a
 // port, a link in copper, in fibre, planned or with a deviation, the jack
-// of a cabling, a place and a technical room.
+// of a cabling, a trunk and a cord between two panels, a place and a
+// technical room.
 </script>
 
 <template>
@@ -146,6 +147,30 @@ import { TriangleAlert } from '@lucide/vue';
                 />
             </svg>
             {{ $t('Jack') }}
+        </li>
+        <li class="flex items-center gap-2">
+            <svg width="32" height="16" aria-hidden="true">
+                <path
+                    d="M1 6h30M1 10h30"
+                    class="fill-none stroke-border-strong"
+                    stroke-width="1.5"
+                />
+            </svg>
+            {{ $t('Trunk cable') }}
+        </li>
+        <li class="flex items-center gap-2">
+            <svg width="38" height="16" aria-hidden="true">
+                <line
+                    x1="1"
+                    y1="8"
+                    x2="37"
+                    y2="8"
+                    class="stroke-border-strong"
+                    stroke-width="1.5"
+                    stroke-dasharray="14 4 2 4"
+                />
+            </svg>
+            {{ $t('Cord between panels') }}
         </li>
         <li class="flex items-center gap-2 text-pair-orange">
             <svg width="32" height="16" aria-hidden="true">

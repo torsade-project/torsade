@@ -19,6 +19,7 @@ use App\Http\Controllers\Network\JackController;
 use App\Http\Controllers\Network\JackCordController;
 use App\Http\Controllers\Network\LinkController;
 use App\Http\Controllers\Network\LogicalDiagramController;
+use App\Http\Controllers\Network\PanelCordController;
 use App\Http\Controllers\Network\PatchCordController;
 use App\Http\Controllers\Network\PatchPanelController;
 use App\Http\Controllers\Network\PhysicalDiagramController;
@@ -28,6 +29,7 @@ use App\Http\Controllers\Network\RoomController;
 use App\Http\Controllers\Network\SiteController;
 use App\Http\Controllers\Network\SiteStandardController;
 use App\Http\Controllers\Network\SubnetController;
+use App\Http\Controllers\Network\TrunkController;
 use App\Http\Controllers\Network\VlanController;
 use App\Models\AddressBlock;
 use App\Models\AddressingRule;
@@ -43,6 +45,7 @@ use App\Models\IpRange;
 use App\Models\Jack;
 use App\Models\JackCord;
 use App\Models\Link;
+use App\Models\PanelCord;
 use App\Models\PatchCord;
 use App\Models\PatchPanel;
 use App\Models\Port;
@@ -50,6 +53,7 @@ use App\Models\PortAggregate;
 use App\Models\Room;
 use App\Models\Site;
 use App\Models\Subnet;
+use App\Models\Trunk;
 use App\Models\Vlan;
 use Illuminate\Support\Facades\Route;
 
@@ -174,6 +178,17 @@ Route::middleware(['auth'])->group(function () {
     Route::put('patch-panel-ports/{patchPanelPort}/jack', [JackController::class, 'attach'])->can('update', Jack::class)->name('patch-panel-ports.jack.update');
     Route::delete('patch-panel-ports/{patchPanelPort}/jack', [JackController::class, 'detach'])->can('update', Jack::class)->name('patch-panel-ports.jack.destroy');
 
+    // The trunks between the panels of a site, with a page of their own.
+    // Adding links to a trunk or taking some away changes it: both ask for
+    // the right to update it.
+    Route::get('trunks', [TrunkController::class, 'index'])->can('viewAny', Trunk::class)->name('trunks.index');
+    Route::post('trunks', [TrunkController::class, 'store'])->can('create', Trunk::class)->name('trunks.store');
+    Route::get('trunks/{trunk}', [TrunkController::class, 'show'])->can('view', 'trunk')->name('trunks.show');
+    Route::put('trunks/{trunk}', [TrunkController::class, 'update'])->can('update', 'trunk')->name('trunks.update');
+    Route::delete('trunks/{trunk}', [TrunkController::class, 'destroy'])->can('delete', 'trunk')->name('trunks.destroy');
+    Route::post('trunks/{trunk}/links', [TrunkController::class, 'storeLinks'])->can('update', 'trunk')->name('trunks.links.store');
+    Route::delete('trunks/{trunk}/links', [TrunkController::class, 'destroyLinks'])->can('update', 'trunk')->name('trunks.links.destroy-many');
+
     // The patch cords, laid from the page of a panel, one or several
     // consecutive ports at a time, changed, and taken away, one or several
     // ports at a time.
@@ -186,6 +201,13 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('patch-cords/{patchCord}', [PatchCordController::class, 'destroy'])->can('delete', 'patchCord')->name('patch-cords.destroy');
     // Every port of a device unpatched at once, from the page of the device.
     Route::delete('devices/{device}/patch-cords', [PatchCordController::class, 'destroyAllOf'])->can('delete', PatchCord::class)->name('devices.patch-cords.destroy-all');
+
+    // The cords between panels, laid from the page of a panel, one or
+    // several consecutive ports at a time, changed, and taken away from
+    // either panel. A cord is taken by its identifier, as a jack cord is.
+    Route::post('patch-panels/{patchPanel}/panel-cords', [PanelCordController::class, 'store'])->can('create', PanelCord::class)->name('panel-cords.store');
+    Route::put('panel-cords/{panelCord}', [PanelCordController::class, 'update'])->whereNumber('panelCord')->can('update', PanelCord::class)->name('panel-cords.update');
+    Route::delete('panel-cords/{panelCord}', [PanelCordController::class, 'destroy'])->whereNumber('panelCord')->can('delete', PanelCord::class)->name('panel-cords.destroy');
 
     // The jack cords: a port of a device plugged into a wall jack, from the
     // line of the port, from the jack or from a deviation; changed, and

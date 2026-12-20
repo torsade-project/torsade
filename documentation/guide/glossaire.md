@@ -16,6 +16,10 @@ Dernière adresse d'un sous-réseau, qui s'adresse à toutes ses machines : elle
 
 Groupe de ports d'un même équipement qui fonctionnent comme un seul lien, plus rapide et redondant. Ses ports peuvent être sur plusieurs membres d'une stack. Dans Torsade, le mode et les VLAN se règlent sur l'agrégat, pas sur ses ports. Voir [équipements et ports](equipements-et-ports.md).
 
+## AOC
+
+Câble optique actif : une fibre livrée avec ses émetteurs, qui se branche directement dans deux ports SFP+ ou QSFP+. Il va d'un port à l'autre sans traverser de panneau. Voir [liaisons](liaisons.md).
+
 ## Bloc d'adressage
 
 Préfixe IPv4 réservé à l'organisation (par exemple `10.0.0.0/8`) ou à un site (`10.1.0.0/16`), dans lequel se rangent les sous-réseaux. Le bloc d'un site est l'enveloppe de tous ses sous-réseaux, pas le réseau d'un de ses VLAN ; un site sans plan hiérarchique peut n'en avoir aucun. Il fait partie de la norme. Voir [norme](norme.md).
@@ -32,9 +36,13 @@ Câble fixe, posé dans les murs, qui relie une prise murale à un port d'un pan
 
 Liste des VLAN normalisés de l'organisation : numéro, nom et rôle. Chaque VLAN d'un site peut y être rattaché. Voir [norme](norme.md).
 
+## Catégorie de câble
+
+Qualité d'un câble, imprimée sur sa gaine : Cat. 5e à Cat. 8 pour le cuivre, OM1 à OM5 pour la fibre multimode, OS1 à OS2 pour la fibre monomode. Elle borne le débit et la distance. Voir [liaisons](liaisons.md#support-et-catégorie).
+
 ## Chemin câblé
 
-Chemin physique entre deux ports, déduit des cordons : un port brassé vers une prise sur laquelle un autre port est branché lui est câblé (« par PB-B 13 › B.13 »). Quand une liaison relie ces deux ports, c'est son chemin physique ; sinon, Torsade signale un écart. Voir [câblage](cablage.md).
+Chemin physique entre deux ports, déduit des cordons, des capillaires et des rocades : un port brassé vers une prise sur laquelle un autre port est branché lui est câblé (« par PB-B 13 › B.13 »), comme deux ports brassés aux deux bouts d'une rocade (« par PB-A 3 › R-01 › PB-B 3 »). Quand une liaison relie ces deux ports, c'est son chemin physique ; sinon, Torsade signale un écart, sauf entre deux membres d'un même équipement. Voir [câblage](cablage.md).
 
 ## Chemin d'une prise
 
@@ -55,6 +63,14 @@ Câble court et mobile, dans la baie, qui relie un port de panneau à un port d'
 ## Cordon de prise
 
 Cordon mobile, côté bureau, qui branche le port d'un équipement sur une prise murale de son site : une borne Wi-Fi, un téléphone, un petit switch de salle de réunion. Une prise n'a qu'un cordon de prise, et un port n'a qu'un cordon, de brassage ou de prise. Voir [câblage](cablage.md).
+
+## Cordon entre panneaux
+
+Cordon mobile, de l'avant d'un port de panneau à l'avant d'un autre, qui enchaîne deux rocades dans un local intermédiaire ou relie deux prises. Sa saisie est facultative. Voir [câblage](cablage.md#brasser-vers-un-panneau).
+
+## DAC
+
+Câble direct en cuivre, aux connecteurs SFP+ ou QSFP+ moulés, pour relier deux équipements proches, souvent dans la même baie. Il ne traverse pas de panneau. Voir [liaisons](liaisons.md).
 
 ## Découpage type
 
@@ -116,9 +132,13 @@ Se dit d'un VLAN transporté sans numéro dans les trames : le VLAN d'un port en
 
 Conventions de l'organisation : catalogue des VLAN, blocs d'adressage, règle d'adressage. Elle s'oppose à l'existant, et leurs différences sont les écarts. Voir [norme](norme.md).
 
+## OM et OS
+
+Catégories des fibres optiques. OM1 à OM5 : fibres multimodes, pour les courtes distances, dans un bâtiment ou entre bâtiments voisins. OS1, OS1a et OS2 : fibres monomodes, pour les longues distances. Deux équipements reliés par une fibre ont des modules faits pour elle : une liaison monomode ne passe pas par une rocade multimode. Voir [liaisons](liaisons.md#support-et-catégorie).
+
 ## Panneau de brassage
 
-Panneau de la baie dont chaque port reçoit le câble capillaire d'une prise ; un cordon le relie ensuite à un port d'équipement. Voir [câblage](cablage.md).
+Panneau de la baie dont chaque port reçoit, à l'arrière, le câble capillaire d'une prise ou un lien de rocade ; à l'avant, un cordon le relie à un port d'équipement ou à un autre port de panneau. Voir [câblage](cablage.md).
 
 ## Passerelle
 
@@ -158,7 +178,7 @@ Adresse que le serveur DHCP donne toujours à la même machine, reconnue par sa 
 
 ## Rocade
 
-Liaison entre deux locaux techniques, souvent en fibre, qui passe par des ports de panneau sans prise. Voir [câblage](cablage.md).
+Câble posé à demeure entre deux panneaux de brassage d'un même site, d'un bâtiment, d'un local ou d'une baie à l'autre, souvent en fibre. Chacun de ses liens joint l'arrière d'un port du premier panneau à l'arrière d'un port du second. Voir [câblage](cablage.md#les-rocades).
 
 ## Rôle
 

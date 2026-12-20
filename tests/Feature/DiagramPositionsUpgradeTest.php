@@ -187,7 +187,8 @@ class DiagramPositionsUpgradeTest extends TestCase
         $tables = [];
 
         foreach (self::TABLES as $table) {
-            $tables[$table] = DB::table($table)->orderBy('id')->get()->map(fn (object $row): array => (array) $row)->all();
+            // The grade of a link is a column of a later version.
+            $tables[$table] = DB::table($table)->orderBy('id')->get()->map(fn (object $row): array => array_diff_key((array) $row, ['grade' => true]))->all();
         }
 
         return $tables;

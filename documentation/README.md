@@ -18,7 +18,7 @@ Le guide des utilisateurs, organisé par tâche. Chaque tâche dit le rôle qu'e
 | [VLAN, sous-réseaux et adresses](guide/vlan-sous-reseaux-adresses.md) | VLAN, sous-réseaux, plages, adresses IP, plan d'adressage, adresses libres                                    |
 | [Équipements et ports](guide/equipements-et-ports.md)                 | Équipements, modèles, membres et stacks, ports, VLAN des ports, agrégats                                      |
 | [Liaisons](guide/liaisons.md)                                         | Liaisons entre équipements, en série, agrégées                                                                |
-| [Câblage](guide/cablage.md)                                           | Panneaux de brassage, prises, cordons de brassage et de prise, chemin d'une prise, chemin câblé               |
+| [Câblage](guide/cablage.md)                                           | Panneaux de brassage, rocades, prises, cordons, chemin d'une prise, chemin câblé                              |
 | [Schémas](guide/schemas.md)                                           | Schémas physique et logique d'un site, disposition, export et impression                                      |
 | [Écarts](guide/ecarts.md)                                             | Chaque écart, sa raison, où il apparaît et comment le résorber                                                |
 | [Comptes et journal](guide/comptes-et-journal.md)                     | Comptes, rôles, mots de passe, double authentification, journal (`admin`)                                     |

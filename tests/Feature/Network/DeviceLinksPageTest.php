@@ -263,7 +263,7 @@ class DeviceLinksPageTest extends NetworkTestCase
         );
 
         // What the windows of a link choose among.
-        $this->assertSame(['copper', 'fiber_multimode', 'fiber_singlemode', 'direct_attach', 'other'], array_column((array) $this->shown('sw-serveurs', 'linkMedia'), 'value'));
+        $this->assertSame(['copper', 'fiber_multimode', 'fiber_singlemode', 'dac', 'aoc', 'other'], array_column((array) $this->shown('sw-serveurs', 'linkMedia'), 'value'));
         $this->assertSame(['Prévue', 'Active', 'Retirée'], array_column((array) $this->shown('sw-serveurs', 'statuses'), 'label'));
 
         // A device without a link has an empty section, and one without a
@@ -282,8 +282,8 @@ class DeviceLinksPageTest extends NetworkTestCase
 
         // Created in any order: the line holds them in the order of the
         // ports of the device.
-        $this->link(['sw-coeur-01', '1/0/2'], ['sw-serveurs', '2/0/4'], ['medium' => LinkMedium::DirectAttach]);
-        $this->link(['sw-serveurs', '1/0/4'], ['sw-coeur-01', '1/0/1'], ['medium' => LinkMedium::DirectAttach]);
+        $this->link(['sw-coeur-01', '1/0/2'], ['sw-serveurs', '2/0/4'], ['medium' => LinkMedium::Dac]);
+        $this->link(['sw-serveurs', '1/0/4'], ['sw-coeur-01', '1/0/1'], ['medium' => LinkMedium::Dac]);
         // A link of its own, before them in the order of the ports.
         $this->link(['sw-serveurs', '1/0/1'], ['fw-siege', '1/0/1']);
 

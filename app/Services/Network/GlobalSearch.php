@@ -21,6 +21,7 @@ use App\Models\Port;
 use App\Models\Room;
 use App\Models\Site;
 use App\Models\Subnet;
+use App\Models\Trunk;
 use App\Models\User;
 use App\Models\Vlan;
 use App\Support\Ipv4;
@@ -57,7 +58,7 @@ final class GlobalSearch
      * The groups, in the order they come in when none of them holds an
      * exact match nor results of a recognised form.
      */
-    public const array GROUPS = ['sites', 'places', 'vlans', 'catalog', 'blocks', 'subnets', 'addresses', 'devices', 'ports', 'jacks', 'panels', 'templates'];
+    public const array GROUPS = ['sites', 'places', 'vlans', 'catalog', 'blocks', 'subnets', 'addresses', 'devices', 'ports', 'jacks', 'panels', 'trunks', 'templates'];
 
     /**
      * Results of each group in the search window, and on each page of a
@@ -111,6 +112,7 @@ final class GlobalSearch
                 'ports' => $this->ports($context),
                 'jacks' => $this->jacks($context),
                 'panels' => $this->panels($context),
+                'trunks' => $this->trunks($context),
                 default => $this->templates($context),
             };
 
@@ -152,6 +154,7 @@ final class GlobalSearch
             'ports' => 'Ports',
             'jacks' => 'Jacks',
             'panels' => 'Patch panels',
+            'trunks' => 'Trunks',
             default => 'Device templates',
         };
     }
@@ -766,6 +769,43 @@ final class GlobalSearch
             excerpts: [[__('Description'), $panel->description]],
             status: $panel->status,
             url: route('patch-panels.show', $panel),
+        )));
+    }
+
+    /**
+     * @return array{recognised: bool, total: int, exact: bool, items: list<array<string, mixed>>}|null
+     */
+    private function trunks(SearchContext $context): ?array
+    {
+        $text = $context->text(['trunks.name', 'trunks.description']);
+
+        if ($text === null) {
+            return null;
+        }
+
+        [$total, $trunks, $exact] = $this->fetch(
+            Trunk::query()->where($text['where'])->with(['site', 'panelA.room.floor.building', 'panelB.room.floor.building']),
+            $this->rank($text['exact'], $text['start']),
+            $context,
+            order: ['NATURAL_SORT_KEY(trunks.name)', 'trunks.site_id', 'trunks.id'],
+            status: 'trunks.status',
+        );
+
+        return $this->group(false, $total, $exact, $trunks->map(fn (Trunk $trunk): array => $this->item(
+            $context,
+            type: 'trunk',
+            id: $trunk->id,
+            label: $context->highlight($trunk->name),
+            // Each panel with its room: what the trunk joins.
+            context: [
+                $this->plain($trunk->site->name),
+                $this->plain($trunk->panelA->path()),
+                $this->plain($trunk->panelB->path()),
+            ],
+            excerpts: [[__('Description'), $trunk->description]],
+            status: $trunk->status,
+            url: route('trunks.show', $trunk),
+            feminine: true,
         )));
     }
 

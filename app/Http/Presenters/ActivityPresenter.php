@@ -6,6 +6,7 @@ namespace App\Http\Presenters;
 
 use App\Enums\ActivityEvent;
 use App\Enums\AggregateProtocol;
+use App\Enums\CableGrade;
 use App\Enums\DeviceType;
 use App\Enums\DiagramView;
 use App\Enums\GatewayPosition;
@@ -184,11 +185,21 @@ final class ActivityPresenter
             'end_1' => __('End 1'),
             'end_2' => __('End 2'),
             'medium' => __('Medium'),
+            'cable' => __('Type of cable'),
+            'grade' => __('Grade'),
+            'capacity' => __('Capacity'),
+            'length_m' => __('Length (m)'),
+            'panel_1' => __('Panel 1'),
+            'panel_2' => __('Panel 2'),
+            'trunk_links_count' => __('Number of links'),
+            'trunk_links' => __('Links (of a trunk)'),
             'port_count' => __('Number of ports'),
             'category' => __('Category'),
             'label' => __('Label'),
             'location' => __('Location'),
             'panel_port' => __('Port of a panel'),
+            'panel_port_1' => __('Port of a panel, end 1'),
+            'panel_port_2' => __('Port of a panel, end 2'),
             'jack' => __('Jack'),
             'port' => __('Port'),
             'color' => __('Colour'),
@@ -223,7 +234,8 @@ final class ActivityPresenter
             $field === 'poe_type' && is_string($value) => __(PoeType::tryFrom($value)?->label() ?? $value),
             $field === 'mode' && is_string($value) => __(PortMode::tryFrom($value)?->label() ?? $value),
             $field === 'protocol' && is_string($value) => __(AggregateProtocol::tryFrom($value)?->label() ?? $value),
-            $field === 'medium' && is_string($value) => __(LinkMedium::tryFrom($value)?->label() ?? $value),
+            in_array($field, ['medium', 'cable'], true) && is_string($value) => __(LinkMedium::labelOfLogged($value) ?? $value),
+            $field === 'grade' && is_string($value) => __(CableGrade::tryFrom($value)?->label() ?? $value),
             $field === 'gateway_position' && is_string($value) => __(GatewayPosition::tryFrom($value)?->label() ?? $value),
             $field === 'diagram' && is_string($value) => __(DiagramView::tryFrom($value)?->label() ?? $value),
             // The lengths of the rule are prefix lengths: written as such.
