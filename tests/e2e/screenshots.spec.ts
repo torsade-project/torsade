@@ -319,6 +319,39 @@ for (const theme of THEMES) {
             await capture(page, theme, 'diagram-physical-narrow');
         });
 
+        // The page of a core switch with its faceplate, 48 ports and 4 cages,
+        // on a screen and on a telephone; then the one of a stack, a box per
+        // member.
+        test('the faceplates of a core switch at 1280 and 360 pixels, and of a stack', async ({
+            page,
+            logIn,
+        }) => {
+            await page.setViewportSize({ width: 1280, height: 900 });
+            await logIn('admin');
+
+            const openDevice = async (
+                name: string,
+                ports: number,
+            ): Promise<void> => {
+                await page.goto('/devices');
+                await page.getByRole('link', { name, exact: true }).click();
+                await expect(
+                    page.locator('[data-test="faceplate-port"]'),
+                ).toHaveCount(ports);
+            };
+
+            await openDevice('sw-coeur-01', 52);
+            await capture(page, theme, 'faceplate-core');
+
+            await page.setViewportSize({ width: 360, height: 844 });
+            await openDevice('sw-coeur-01', 52);
+            await capture(page, theme, 'faceplate-core-narrow');
+
+            await page.setViewportSize({ width: 1280, height: 900 });
+            await openDevice('sw-serveurs', 56);
+            await capture(page, theme, 'faceplate-stack');
+        });
+
         // The two pictures of the README of the repository, from the
         // demonstration: the top of the home page on a screen, and the
         // physical diagram of the head office in its frame. They are copied
